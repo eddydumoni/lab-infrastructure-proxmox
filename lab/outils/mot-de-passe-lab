@@ -1,0 +1,25 @@
+#!/bin/bash
+# Applique un mot de passe unique aux comptes admin du lab. Rien n'est affiche ni enregistre en clair.
+if [ -t 0 ]; then read -rsp 'Nouveau mot de passe : ' P; echo; read -rsp 'Confirmation : ' Q; echo; [ "$P" = "$Q" ] || { echo 'Les deux saisies different.'; exit 1; }; else read -r P; fi
+[ ${#P} -ge 12 ] || { echo '12 caracteres minimum.'; exit 1; }
+S(){ ssh -o ConnectTimeout=5 root@192.0.2.$1 "$2"; }; R(){ [ $1 = 0 ] && echo "$2 : OK" || echo "$2 : ECHEC"; }
+printf '%s\n' "$P" | S 20 'docker exec -i supervision-grafana-1 grafana cli admin reset-admin-password --password-from-stdin >/dev/null 2>&1'; R $? 'Grafana  (admin)'
+H=$(printf '%s' "$P" | htpasswd -niBC 10 x | cut -d: -f2 | tr -d '\n'); printf "UPDATE users SET passwd='%s' WHERE username='Admin';\n" "$H" | S 20 'docker exec -i supervision-postgres-1 psql -q -v ON_ERROR_STOP=1 -U lab -d zabbix'; R $? 'Zabbix   (Admin)'
+cat > /tmp/nb.py <<'PY'
+import os
+from users.models import User
+u=User.objects.get(username='admin'); u.set_password(os.environ['NP']); u.save()
+PY
+scp -q /tmp/nb.py root@192.0.2.20:/tmp/nb.py; S 20 'docker cp -q /tmp/nb.py supervision-netbox-1:/tmp/nb.py' ; printf '%s\n' "$P" | S 20 'docker exec -i supervision-netbox-1 sh -c "read -r NP; export NP; /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py shell < /tmp/nb.py" >/dev/null 2>&1'; R $? 'NetBox   (admin)'
+S 20 'bash /usr/local/sbin/librenms-purge-admin' >/dev/null 2>&1
+printf '%s\n' "$P" | S 20 'docker exec -i -u librenms supervision-librenms-1 sh -c "read -r NP; lnms user:add -r admin -p \"\$NP\" admin" >/dev/null 2>&1'; R $? 'LibreNMS (admin, creation)'
+printf '%s' "$P" | sha256sum | cut -d' ' -f1 | S 22 'read -r h; cd /opt/graylog; sed -i "s/^GRAYLOG_ROOT_PASSWORD_SHA2=.*/GRAYLOG_ROOT_PASSWORD_SHA2=$h/" graylog.env; docker compose up -d graylog >/dev/null 2>&1'; R $? 'Graylog  (admin)'
+cat > /tmp/gl.rb <<'RB'
+p=STDIN.gets.chomp; u=User.find_by_username('root'); u.password=p; u.password_confirmation=p; u.password_automatically_set=false; exit(u.save ? 0 : 1)
+RB
+scp -q /tmp/gl.rb root@192.0.2.30:/tmp/gl.rb; S 30 'chmod 644 /tmp/gl.rb'; printf '%s\n' "$P" | S 30 'gitlab-rails runner /tmp/gl.rb >/dev/null 2>&1'; R $? 'GitLab   (root)'
+printf '%s\n' "$P" | S 40 'kubectl exec -i -n awx deploy/awx-task -c awx-task -- sh -c "read -r NP; awx-manage update_password --username=admin --password=\"\$NP\"" >/dev/null 2>&1'; R $? 'AWX      (admin)'
+printf '%s\n' "$P" | S 15 'read -r NP; export NP; python3 /root/guac.py >/dev/null 2>&1'; R $? 'Bastion  (admin)'
+printf 'admin:%s\n' "$P" | S 50 'chpasswd' 2>/dev/null; R $? 'Kali     (admin)'
+printf "%s\n" "$P" | comptes-lab
+NP="$P" SNMPC=$(S 20 '. /root/secrets.env; echo $SNMP_COMMUNITY') python3 /usr/local/lib/lab-config.py; echo TERMINE

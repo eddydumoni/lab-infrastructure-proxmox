@@ -1,0 +1,23 @@
+#!/bin/bash
+# veille-parefeu [regles] : relance le DNS ou Suricata du pare-feu s'ils sont arretes ; "regles" met a jour les regles
+F="ssh -o ConnectTimeout=10 root@192.0.2.1 sh"
+M=/var/lib/prometheus/node-exporter/parefeu.prom
+exec 9>/run/veille-parefeu.lock; flock -w 600 9 || exit 1
+[ "$1" = regles ] && $F <<'S'
+configctl ids stop; sleep 5; configctl ids update; n=0
+while pgrep -f rule-updater >/dev/null && [ $n -lt 60 ]; do sleep 5; n=$((n+1)); done
+configctl ids start; sleep 60
+S
+R=$($F <<'S'
+for s in unbound suricata; do
+  c=$s; [ $s = suricata ] && c=ids
+  a=1; pgrep -x $s >/dev/null || { a=0; configctl $c start >/dev/null; }
+  echo "lab_parefeu_service{service=\"$s\"} $a"
+done
+n=$(cat /usr/local/etc/suricata/opnsense.rules/*.rules | grep -c '^alert\|^drop')
+echo "lab_suricata_regles $n"
+d=0; sockstat -l | grep -qE ':67 |:547 |dnsmasq|kea' && d=1
+echo "lab_dhcp_detecte $d"
+S
+)
+[ -n "$R" ] && echo "$R" > $M.tmp && mv $M.tmp $M; echo "$R"

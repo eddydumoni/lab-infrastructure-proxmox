@@ -1,0 +1,5 @@
+#!/bin/bash
+# win script.ps1 [arguments] : execute un script sur SRV-AD01 par SSH (cle de ADMIN01)
+f=$1; n=$(basename "$f"); shift; O='-o StrictHostKeyChecking=accept-new -o ConnectTimeout=15'
+t=$(mktemp -d); { printf '\xef\xbb\xbf'; cat "$f"; } > $t/$n; scp -q $O $t/$n Administrator@192.0.2.10:C:/Lab/$n; rm -r $t
+ssh $O Administrator@192.0.2.10 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\Lab\\$n $*"

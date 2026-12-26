@@ -1,0 +1,13 @@
+#!/bin/bash
+# Restaure la derniere sauvegarde dans des conteneurs jetables, sans reseau et en memoire, puis compte ce qui revient
+D=/srv/sauvegardes; R=0; d(){ ls -t $D/$1/* | head -1; }; dit(){ printf '%-24s %-6s %s\n' "$1" "$2" "$3"; [ "$2" = OK ] || R=1; }
+echo "Test de restauration du $(date '+%d/%m/%Y %H:%M')"
+V=$(zcat $(d supervision-postgres) | ssh root@192.0.2.20 'docker rm -f essai-pg >/dev/null 2>&1; docker run -d --name essai-pg --memory 500m --network none --tmpfs /var/lib/postgresql/data:size=400m -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine >/dev/null; for i in $(seq 40); do sleep 2; docker exec essai-pg pg_isready -q -h 127.0.0.1 && break; done; docker exec -i essai-pg psql -q -U postgres >/dev/null 2>&1; echo $(docker exec essai-pg psql -tA -U postgres zabbix -c "select count(*) from hosts where status in (0,1)") hotes Zabbix, $(docker exec essai-pg psql -tA -U postgres netbox -c "select count(*) from virtualization_virtualmachine") machines NetBox; docker rm -f essai-pg >/dev/null')
+case "$V" in [1-9]*" hotes Zabbix, "[1-9]*) dit PostgreSQL OK "$V";; *) dit PostgreSQL ECHEC "$V";; esac
+V=$( (zcat $(d supervision-mariadb); echo; echo 'select concat(count(*)," equipements LibreNMS") from librenms.devices;') | ssh root@192.0.2.20 'docker rm -f essai-my >/dev/null 2>&1; docker run -d --name essai-my --memory 600m --network none --tmpfs /var/lib/mysql:size=600m -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 mariadb:11.4 --innodb-buffer-pool-size=64M --innodb-log-file-size=32M >/dev/null; for i in $(seq 60); do sleep 2; docker logs essai-my 2>&1 | grep -q "port: 3306" && break; done; docker exec -i essai-my mariadb -N 2>&1 | tail -1; docker rm -f essai-my >/dev/null')
+case "$V" in [1-9]*equipements*) dit MariaDB OK "$V";; *) dit MariaDB ECHEC "$V";; esac
+V=$(zcat $(d opnsense) | python3 -c 'import sys,xml.etree.ElementTree as E; r=E.fromstring(sys.stdin.buffer.read()); print(r.findtext("system/hostname"), len(r.findall(".//rule")), "regles, DHCP", "ACTIF" if any(e.findtext("enable") for e in r.findall("dhcpd/*")) else "absent")' 2>&1 | tail -1)
+case "$V" in *absent) dit OPNsense OK "$V";; *) dit OPNsense ECHEC "$V";; esac
+for c in admin01 bastion coffre gitlab gitlab-config graylog-config jenkins kuma supervision-config wazuh; do n=$(tar tzf $(d $c) 2>/dev/null | wc -l); [ $n -gt 1 ] && dit $c OK "$n fichiers lisibles" || dit $c ECHEC "$n fichiers"; done
+for c in awx awx-secrets graylog; do gzip -t $(d $c) && dit $c OK "archive intacte" || dit $c ECHEC archive; done
+M=/var/lib/prometheus/node-exporter/restauration.prom; printf '# TYPE lab_restauration_reussie gauge\nlab_restauration_reussie %s\n# TYPE lab_restauration_date gauge\nlab_restauration_date %s\n' $((1-R)) $(date +%s) > $M; chmod 644 $M; exit $R

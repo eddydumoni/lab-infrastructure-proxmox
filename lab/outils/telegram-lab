@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+# Relie les alertes du lab a Telegram. Le jeton est saisi masque et jamais affiche.
+import getpass,json,subprocess,sys,time,urllib.request
+if len(sys.argv)<2: sys.exit('Usage : telegram-lab TON_NOM_TELEGRAM')
+NOM=sys.argv[1].lstrip('@').lower()
+T=getpass.getpass('Jeton du bot (donne par @BotFather, saisie masquee) : ').strip()
+def api(m,**d):
+    r=urllib.request.Request('https://api.telegram.org/bot%s/%s'%(T,m),json.dumps(d).encode(),{'Content-Type':'application/json'})
+    try: return json.load(urllib.request.urlopen(r,timeout=20))['result']
+    except Exception as e: sys.exit('Telegram refuse la demande (%s). Verifie le jeton.'%getattr(e,'code',type(e).__name__))
+b=api('getMe'); print('Bot reconnu : @'+b['username']); print('Ouvre https://t.me/%s avec le compte @%s et envoie /start. Attente 3 minutes...'%(b['username'],NOM))
+I=None; fin=time.time()+180
+while not I and time.time()<fin:
+    for u in api('getUpdates'):
+        c=u.get('message',{}).get('chat',{})
+        if c.get('type')=='private' and c.get('username','').lower()==NOM: I=c['id']
+    if not I: time.sleep(4)
+if not I: sys.exit('Aucun message recu de @%s. Relance telegram-lab apres avoir envoye /start.'%NOM)
+S=lambda h,c,i=None: subprocess.run(['ssh','root@192.0.2.%d'%h,c],input=i,text=True,check=True)
+S(20,'umask 077; cat > /opt/alerting/telegram.token; chown 65534:65534 /opt/alerting/telegram.token',T)
+p='/root/lab/alerting/alertmanager.yml'; s=open(p).read()
+i=s.find('    telegram_configs:'); 
+if i>=0: s=s[:i]+s[s.index('inhibit_rules:'):]
+m="{{ if eq .Status \"firing\" }}ALERTE{{ else }}RESOLU{{ end }}\\n{{ range .Alerts }}- {{ .Annotations.summary }}\\n  {{ .Annotations.description }}\\n{{ end }}".replace('"','\\"').replace('\\\\"','\\"')
+s=s.replace('inhibit_rules:','    telegram_configs: [{bot_token_file: /etc/alertmanager/telegram.token, chat_id: %d, parse_mode: "", send_resolved: true, message: "%s"}]\ninhibit_rules:'%(I,m),1); open(p,'w').write(s)
+subprocess.run(['scp','-q',p,'root@192.0.2.20:/opt/alerting/alertmanager.yml'],check=True)
+S(20,"cd /opt/alerting; grep -q telegram.token compose.yml || sed -i 's#\\./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro#&\", \"./telegram.token:/etc/alertmanager/telegram.token:ro#' compose.yml; docker compose up -d --force-recreate alertmanager 2>&1 | tail -1; sleep 4; docker compose exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml | head -3")
+S(21,'umask 027; cat > /var/ossec/etc/telegram.json; chown root:wazuh /var/ossec/etc/telegram.json',json.dumps({'jeton':T,'chat':I}))
+S(21,'grep -q custom-telegram /var/ossec/etc/ossec.conf || { printf "<ossec_config>\\n  <integration>\\n    <name>custom-telegram</name>\\n    <hook_url>https://api.telegram.org</hook_url>\\n    <level>10</level>\\n    <alert_format>json</alert_format>\\n  </integration>\\n</ossec_config>\\n" >> /var/ossec/etc/ossec.conf; systemctl restart wazuh-manager; }')
+api('sendMessage',chat_id=I,text='Lab : les alertes arrivent maintenant ici (Prometheus, Uptime et Wazuh niveau 10 et plus).')
+print('TERMINE : un message de test vient de partir sur Telegram.')

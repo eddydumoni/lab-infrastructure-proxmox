@@ -1,0 +1,12 @@
+#!/bin/bash
+# Cree (ou met a jour) les comptes admin d'Uptime Kuma et de Jenkins. Rien n'est affiche ni enregistre en clair.
+if [ -t 0 ]; then read -rsp 'Mot de passe pour Uptime Kuma et Jenkins : ' P; echo; read -rsp 'Confirmation : ' Q; echo; [ "$P" = "$Q" ] || { echo 'Les deux saisies different.'; exit 1; }; else read -r P; fi
+[ ${#P} -ge 12 ] || { echo '12 caracteres minimum.'; exit 1; }
+R(){ [ $1 = 0 ] && echo "$2 : OK" || echo "$2 : ECHEC"; }
+H=$(printf '%s' "$P" | htpasswd -niBC 10 x | cut -d: -f2 | tr -d '\n' | sed 's/^\$2y/$2a/')
+cat > /tmp/ku.js <<'J'
+const D=require('/app/node_modules/@louislam/sqlite3'); const d=new D.Database('/app/data/kuma.db'); let h=''; process.stdin.on('data',x=>h+=x).on('end',()=>{h=h.trim(); if(!h.startsWith('$2a$')) process.exit(1); d.run("insert into user(id,username,password,active,timezone) values(1,'admin',?,1,'Europe/Paris') on conflict(id) do update set password=excluded.password",[h],e=>process.exit(e?1:0))});
+J
+scp -q /tmp/ku.js root@192.0.2.20:/tmp/; ssh -n root@192.0.2.20 'docker cp -q /tmp/ku.js supervision-uptime-kuma-1:/app/ku.js'
+printf '%s' "$H" | ssh root@192.0.2.20 'docker exec -i supervision-uptime-kuma-1 node ku.js && docker restart supervision-uptime-kuma-1 >/dev/null'; R $? 'Uptime Kuma (admin)'
+printf 'jenkins:\n  securityRealm:\n    local:\n      allowsSignup: false\n      users:\n        - id: admin\n          name: Administrateur\n          password: "#jbcrypt:%s"\n' "$H" | ssh root@192.0.2.30 'docker exec -i jenkins-jenkins-1 sh -c "umask 077; cat > /var/jenkins_home/casc/20-compte.yaml" && docker restart jenkins-jenkins-1 >/dev/null'; R $? 'Jenkins (admin)'

@@ -1,0 +1,1 @@
+scp -q $1 root@192.0.2.20:/tmp/nb2.py; ssh -n root@192.0.2.20 'docker cp -q /tmp/nb2.py supervision-netbox-1:/tmp/nb2.py; docker exec supervision-netbox-1 sh -c "/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py shell -c \"exec(open(\\\"/tmp/nb2.py\\\").read())\"" 2>&1 | tail -12'

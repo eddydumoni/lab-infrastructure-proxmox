@@ -1,0 +1,1 @@
+scp -q $1 root@192.0.2.20:/tmp/ln.php; ssh -n root@192.0.2.20 'docker cp -q /tmp/ln.php supervision-librenms-1:/tmp/ln.php; docker exec -u librenms -w /opt/librenms supervision-librenms-1 php artisan tinker --execute="require \"/tmp/ln.php\";" 2>&1 | tail -40'

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Prepare une copie chiffree (AES-256) des dernieres sauvegardes, a recuperer et a garder hors du Proxmox
+set -e; umask 077; S=/srv/sauvegardes; O=/srv/export; mkdir -p $O; F=$O/lab-$(date +%F).tar.gpg
+echo "Choisir une phrase secrete d'au moins 16 caracteres. Sans elle, la copie est illisible."
+read -rsp 'Phrase secrete : ' A; echo; read -rsp 'Confirmer : ' B; echo
+[ "$A" = "$B" ] && [ ${#A} -ge 16 ] || { echo 'Phrases differentes ou trop courtes.'; exit 1; }
+L=$(for d in $S/*/; do ls -t $d* 2>/dev/null | head -1; done)
+tar cP $L | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o $F 3<<< "$A"
+gpg --batch --quiet --decrypt --passphrase-fd 3 $F 3<<< "$A" | tar tP | wc -l | sed 's/$/ sauvegardes verifiees/'; unset A B
+sha256sum $F > $F.sha256; ls -lh $F; echo 'La copier sur une cle USB ou un autre ordinateur, puis lancer : rm /srv/export/*'

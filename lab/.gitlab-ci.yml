@@ -1,0 +1,36 @@
+stages: [verification, deploiement, controle]
+default:
+  image: python:3.13-alpine
+yaml:
+  stage: verification
+  script:
+    - pip install --quiet --root-user-action=ignore yamllint
+    - 'yamllint -d "{extends: relaxed, rules: {line-length: disable, braces: disable, brackets: disable, commas: disable}}" ansible/*.yml ansible/awx/*.yml alerting/*.yml'
+python:
+  stage: verification
+  script:
+    - python -m compileall -q ansible alerting config ci
+page:
+  stage: verification
+  script:
+    - grep -Eq '^[0-9]+[.][0-9]+$' deploiement/version.txt
+    - grep -q VERSION deploiement/index.html
+    - grep -q COMMIT deploiement/index.html
+deployer:
+  stage: deploiement
+  environment: {name: production, url: "http://demo.lab.example:30090"}
+  resource_group: production
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes: [deploiement/**/*, ansible/awx/application.yml]
+      when: manual
+      allow_failure: false
+  script:
+    - python ci/deployer.py "Deploiement application" "$CI_COMMIT_SHORT_SHA"
+en-ligne:
+  stage: controle
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes: [deploiement/**/*, ansible/awx/application.yml]
+  script:
+    - wget -qO- http://192.0.2.40:30090/ | grep "$CI_COMMIT_SHORT_SHA"
