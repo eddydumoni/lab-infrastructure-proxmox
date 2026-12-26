@@ -8,6 +8,6 @@ V=$( (zcat $(d supervision-mariadb); echo; echo 'select concat(count(*)," equipe
 case "$V" in [1-9]*equipements*) dit MariaDB OK "$V";; *) dit MariaDB ECHEC "$V";; esac
 V=$(zcat $(d opnsense) | python3 -c 'import sys,xml.etree.ElementTree as E; r=E.fromstring(sys.stdin.buffer.read()); print(r.findtext("system/hostname"), len(r.findall(".//rule")), "regles, DHCP", "ACTIF" if any(e.findtext("enable") for e in r.findall("dhcpd/*")) else "absent")' 2>&1 | tail -1)
 case "$V" in *absent) dit OPNsense OK "$V";; *) dit OPNsense ECHEC "$V";; esac
-for c in admin01 bastion coffre gitlab gitlab-config graylog-config jenkins kuma supervision-config wazuh; do n=$(tar tzf $(d $c) 2>/dev/null | wc -l); [ $n -gt 1 ] && dit $c OK "$n fichiers lisibles" || dit $c ECHEC "$n fichiers"; done
+for c in admin01 bastion coffre gitlab gitlab-config graylog-config jenkins kuma oxidized supervision-config wazuh; do n=$(tar tzf $(d $c) 2>/dev/null | wc -l); [ $n -gt 1 ] && dit $c OK "$n fichiers lisibles" || dit $c ECHEC "$n fichiers"; done
 for c in awx awx-secrets graylog; do gzip -t $(d $c) && dit $c OK "archive intacte" || dit $c ECHEC archive; done
 M=/var/lib/prometheus/node-exporter/restauration.prom; printf '# TYPE lab_restauration_reussie gauge\nlab_restauration_reussie %s\n# TYPE lab_restauration_date gauge\nlab_restauration_date %s\n' $((1-R)) $(date +%s) > $M; chmod 644 $M; exit $R

@@ -391,7 +391,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "time() - lab_export_date",
+     "expr": "(time() - lab_export_date) or vector(-1)",
      "legendFormat": "",
      "instant": true,
      "range": false
@@ -404,8 +404,12 @@
       "mode": "absolute",
       "steps": [
        {
-        "color": "green",
+        "color": "red",
         "value": null
+       },
+       {
+        "color": "green",
+        "value": 0
        },
        {
         "color": "red",
@@ -413,7 +417,16 @@
        }
       ]
      },
-     "noValue": "JAMAIS"
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "JAMAIS"
+        }
+       }
+      }
+     ]
     },
     "overrides": []
    },
