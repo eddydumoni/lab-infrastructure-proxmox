@@ -19,9 +19,9 @@ supervision-postgres) S 20 "cd /opt/supervision; docker compose stop zabbix-serv
   docker exec supervision-postgres-1 psql -tA -U lab zabbix -c 'select count(*) from hosts where status in (0,1)' | sed 's/\$/ hotes Zabbix/'" < $f;;
 supervision-mariadb) S 20 "cd /opt/supervision; docker compose stop librenms librenms-dispatcher >/dev/null 2>&1; docker compose up -d mariadb >/dev/null 2>&1; sleep 10
   gunzip | docker exec -i supervision-mariadb-1 sh -c 'mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\"'; docker compose restart mariadb >/dev/null 2>&1; docker compose up -d 2>&1 | tail -1" < $f;;
-kuma) S 20 "cd /opt/supervision; docker compose stop kuma >/dev/null 2>&1; find /var/lib/docker/volumes/supervision_kuma/_data -maxdepth 1 -name 'kuma.db*' -delete; tar xzf - -C /var/lib/docker/volumes/supervision_kuma/_data
-  docker compose up -d kuma >/dev/null 2>&1; $A60 curl -sf -o /dev/null http://192.0.2.20:3001/ && break; sleep 2; done
-  docker exec supervision-kuma-1 node -e \"const S=require('@louislam/sqlite3');new S.Database('/app/data/kuma.db').get('select count(*) n from monitor',(e,r)=>console.log(e?e.message:r.n+' sondes'))\"" < $f;;
+kuma) S 20 "cd /opt/supervision; docker compose stop uptime-kuma >/dev/null 2>&1; find /var/lib/docker/volumes/supervision_kuma/_data -maxdepth 1 -name 'kuma.db*' -delete; tar xzf - -C /var/lib/docker/volumes/supervision_kuma/_data
+  docker compose up -d uptime-kuma >/dev/null 2>&1; $A60 curl -sf -o /dev/null http://192.0.2.20:3001/ && break; sleep 2; done
+  docker exec supervision-uptime-kuma-1 node -e \"const S=require('@louislam/sqlite3');new S.Database('/app/data/kuma.db').get('select count(*) n from monitor',(e,r)=>console.log(e?e.message:r.n+' sondes'))\"" < $f;;
 coffre) S 15 "cat > /root/coffre.tgz; tar xzf /root/coffre.tgz -C / opt/coffre; cd /opt/coffre; docker compose up --no-start 2>/dev/null; docker compose stop >/dev/null 2>&1; find /var/lib/docker/volumes/coffre_donnees/_data -maxdepth 1 -name 'db.sqlite3*' -delete
   tar xzf /root/coffre.tgz -C /var/lib/docker/volumes/coffre_donnees/_data --exclude='opt*'; rm /root/coffre.tgz; docker compose up -d 2>&1 | tail -1; sleep 8; curl -s -o /dev/null -w 'coffre %{http_code}\n' http://192.0.2.15:8200/alive" < $f;;
 bastion) S 15 "tar xzf - -C /; cd /opt/bastion; docker compose up -d db >/dev/null 2>&1; docker compose stop guacamole >/dev/null 2>&1; sleep 8
