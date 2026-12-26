@@ -1,0 +1,50 @@
+name: Vérification
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Données sensibles
+        run: bash tests/donnees-sensibles.sh
+
+      - name: Liens et images de la documentation
+        run: python3 tests/liens.py
+
+      - name: Scripts Bash
+        run: find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
+
+      - name: Scripts Python
+        run: python3 -m compileall -q lab tests
+
+      - name: Scripts PHP
+        run: find lab -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Playbooks Ansible
+        run: |
+          pipx install --force ansible-core
+          pipx inject ansible-core ansible
+          cd lab/ansible
+          for f in *.yml awx/*.yml; do
+            [ "$f" = hosts.yml ] || ansible-playbook -i hosts.yml --syntax-check "$f"
+          done
+
+      - name: Docker Compose et règles Prometheus
+        run: |
+          cd lab/alerting
+          docker compose config -q
+          docker run --rm -v "$PWD:/c:ro" --entrypoint promtool prom/prometheus:latest check config /c/prometheus.yml
+
+      - name: Remplacement des adresses
+        run: |
+          cp -r lab /tmp/lab
+          bash /tmp/lab/adapter.sh 192.168.1.50 192.168.1.51 192.168.1.1 192.168.1.10 192.168.50
+          ! grep -rnE '198\.51\.100|203\.0\.113|192\.0\.2\.' /tmp/lab --exclude=adapter.sh
