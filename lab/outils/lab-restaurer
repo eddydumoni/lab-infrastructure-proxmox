@@ -1,0 +1,54 @@
+#!/bin/bash
+# Remet les donnees sauvegardees dans un lab reinstalle avec le kit.
+#   lab-restaurer ouvrir /chemin/lab-DATE.tar.gpg   dechiffre la copie dans /srv/sauvegardes
+#   lab-restaurer liste                             cibles disponibles et date de la derniere copie
+#   lab-restaurer CIBLE [fichier]                   restaure une cible (demande de taper OUI)
+#   lab-restaurer tout                              restaure tout, dans le bon ordre, sauf opnsense et annuaire
+D=/srv/sauvegardes; ORDRE="admin01 supervision-config supervision-postgres supervision-mariadb kuma coffre bastion oxidized wazuh graylog-config graylog gitlab-config gitlab jenkins awx"
+S(){ local h=$1; shift; ssh -o ConnectTimeout=10 root@192.0.2.$h "set -o pipefail; $*"; }
+der(){ ls -t $D/$1/* 2>/dev/null | head -1; }
+A60='for i in $(seq 60); do'
+rest(){ local c=$1 f=${2:-$(der $1)}; [ -s "$f" ] || { echo "$c : aucune sauvegarde"; return 1; }; echo "== $c <- $f"
+case $c in
+admin01) tar xzf $f -C / --wildcards 'etc/nginx*' 'etc/unbound*' 'etc/step-ca*' 'root/ac-racine*' 'root/lab*' 'usr/local/sbin*' 'usr/local/bin*'
+  id step >/dev/null 2>&1 && chown -R step:step /etc/step-ca; systemctl daemon-reload; for s in unbound step-ca nginx; do systemctl restart $s; echo "$s $(systemctl is-active $s)"; done;;
+supervision-config) S 20 "tar xzf - -C /; cd /opt/supervision && docker compose up -d --quiet-pull 2>&1 | tail -1; cd /opt/alerting && docker compose up -d --quiet-pull 2>&1 | tail -1" < $f;;
+supervision-postgres) S 20 "cd /opt/supervision; docker compose stop zabbix-server zabbix-web \$(docker compose ps --services | grep netbox) >/dev/null 2>&1; docker compose up -d postgres >/dev/null 2>&1; $A60 docker exec supervision-postgres-1 pg_isready -q -U lab && break; sleep 2; done
+  for b in zabbix netbox; do docker exec supervision-postgres-1 psql -q -U lab -d postgres -c \"drop database if exists \$b with (force)\"; done
+  gunzip | docker exec -i supervision-postgres-1 psql -q -U lab -d postgres 2>&1 | grep ERROR | grep -v 'already exists'; docker compose up -d 2>&1 | tail -1
+  docker exec supervision-postgres-1 psql -tA -U lab zabbix -c 'select count(*) from hosts where status in (0,1)' | sed 's/\$/ hotes Zabbix/'" < $f;;
+supervision-mariadb) S 20 "cd /opt/supervision; docker compose stop librenms librenms-dispatcher >/dev/null 2>&1; docker compose up -d mariadb >/dev/null 2>&1; sleep 10
+  gunzip | docker exec -i supervision-mariadb-1 sh -c 'mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\"'; docker compose restart mariadb >/dev/null 2>&1; docker compose up -d 2>&1 | tail -1" < $f;;
+kuma) S 20 "cd /opt/supervision; docker compose stop kuma >/dev/null 2>&1; find /var/lib/docker/volumes/supervision_kuma/_data -maxdepth 1 -name 'kuma.db*' -delete; tar xzf - -C /var/lib/docker/volumes/supervision_kuma/_data
+  docker compose up -d kuma >/dev/null 2>&1; $A60 curl -sf -o /dev/null http://192.0.2.20:3001/ && break; sleep 2; done
+  docker exec supervision-kuma-1 node -e \"const S=require('@louislam/sqlite3');new S.Database('/app/data/kuma.db').get('select count(*) n from monitor',(e,r)=>console.log(e?e.message:r.n+' sondes'))\"" < $f;;
+coffre) S 15 "cat > /root/coffre.tgz; tar xzf /root/coffre.tgz -C / opt/coffre; cd /opt/coffre; docker compose up --no-start 2>/dev/null; docker compose stop >/dev/null 2>&1; find /var/lib/docker/volumes/coffre_donnees/_data -maxdepth 1 -name 'db.sqlite3*' -delete
+  tar xzf /root/coffre.tgz -C /var/lib/docker/volumes/coffre_donnees/_data --exclude='opt*'; rm /root/coffre.tgz; docker compose up -d 2>&1 | tail -1; sleep 8; curl -s -o /dev/null -w 'coffre %{http_code}\n' http://192.0.2.15:8200/alive" < $f;;
+bastion) S 15 "tar xzf - -C /; cd /opt/bastion; docker compose up -d db >/dev/null 2>&1; docker compose stop guacamole >/dev/null 2>&1; sleep 8
+  docker compose exec -T db sh -c 'psql -q -U \$POSTGRES_USER -d postgres -c \"drop database if exists guacamole with (force)\" -c \"create database guacamole\"'
+  docker compose exec -T db sh -c 'psql -q -U \$POSTGRES_USER \$POSTGRES_DB' < base.sql >/dev/null; docker compose up -d 2>&1 | tail -1
+  docker compose exec -T db sh -c 'psql -tA -U \$POSTGRES_USER \$POSTGRES_DB -c \"select count(*) from guacamole_connection\"' | sed 's/\$/ connexions/'" < $f;;
+oxidized) S 15 "tar xzf - -C /; chown -R 30000:30000 /opt/oxidized/conf /opt/oxidized/ssh; cd /opt/oxidized; docker compose up -d --force-recreate 2>&1 | tail -1
+  git -c safe.directory='*' -C /opt/oxidized/conf/configs.git log --oneline | wc -l | sed 's/\$/ versions de configuration/'" < $f;;
+wazuh) S 21 "systemctl stop wazuh-dashboard filebeat wazuh-manager wazuh-indexer; tar xzf - -C /; systemctl daemon-reload; systemctl start wazuh-indexer wazuh-manager filebeat wazuh-dashboard; systemctl is-active wazuh-indexer wazuh-manager wazuh-dashboard" < $f;;
+graylog-config) S 22 "tar xzf - -C /; cd /opt/graylog && docker compose up -d 2>&1 | tail -1" < $f;;
+graylog) S 22 "cd /opt/graylog; docker compose stop graylog >/dev/null 2>&1; docker exec -i graylog-mongodb-1 mongorestore --quiet --drop --archive --gzip && echo 'base restauree'; docker compose up -d 2>&1 | tail -1" < $f;;
+gitlab-config) S 30 "tar xzf - -C / && gitlab-ctl reconfigure 2>&1 | tail -1" < $f;;
+gitlab) S 30 "cd /var/opt/gitlab/backups; gunzip > lab_gitlab_backup.tar; chown git:git lab_gitlab_backup.tar; gitlab-ctl stop puma >/dev/null; gitlab-ctl stop sidekiq >/dev/null
+  GITLAB_ASSUME_YES=1 gitlab-backup restore BACKUP=lab 2>&1 | tail -2; rm -f /var/opt/gitlab/backups/lab_gitlab_backup.tar; gitlab-ctl restart >/dev/null; sleep 60; gitlab-rake gitlab:doctor:secrets 2>&1 | tail -1" < $f;;
+jenkins) S 30 "docker stop jenkins-jenkins-1 >/dev/null; gunzip | docker cp - jenkins-jenkins-1:/var/jenkins_home && docker start jenkins-jenkins-1" < $f;;
+awx) scp -q $(der awx-secrets) root@192.0.2.40:/root/awx-secrets.yml.gz
+  S 40 "zcat /root/awx-secrets.yml.gz | kubectl apply --force-conflicts --server-side -f - 2>&1 | tail -1; rm /root/awx-secrets.yml.gz; kubectl scale -n awx deploy --all --replicas=0 >/dev/null; sleep 20
+  kubectl exec -n awx awx-postgres-15-0 -- psql -q -U awx -d postgres -c 'drop database if exists awx with (force)' -c 'create database awx'
+  gunzip | kubectl exec -i -n awx awx-postgres-15-0 -- psql -q -U awx awx >/dev/null; kubectl scale -n awx deploy --all --replicas=1 | tail -1" < $f;;
+opnsense) zcat $f > /tmp/config.xml; python3 -c 'import xml.etree.ElementTree as E; r=E.parse("/tmp/config.xml").getroot(); assert not any(e.findtext("enable") for e in r.findall("dhcpd/*")),"DHCP actif dans cette sauvegarde : interdit"; print(r.findtext("system/hostname"),"configuration valide, DHCP absent")' \
+  && scp -q /tmp/config.xml root@192.0.2.1:/conf/config.xml && ssh -n root@192.0.2.1 'rm -f /tmp/config.cache; reboot'; rm -f /tmp/config.xml; echo 'OPNsense redemarre (2 minutes)';;
+annuaire) echo "L'annuaire ne se restaure pas par cette commande : voir la partie Active Directory du document. Copie : $f";;
+*) echo "cible inconnue : $c"; return 1;;
+esac; }
+case "${1:-liste}" in
+ouvrir) [ -s "$2" ] || { echo 'fichier absent'; exit 1; }; umask 077; read -rsp 'Phrase secrete : ' A; echo; gpg --batch --quiet --decrypt --passphrase-fd 3 "$2" 3<<< "$A" | tar xPf - && echo "$(ls -d $D/*/ | wc -l) cibles pretes"; unset A;;
+liste) for d in $D/*/; do c=$(basename $d); f=$(der $c); [ -n "$f" ] && printf '%-22s %s  %s\n' $c "$(date -r $f '+%d/%m/%Y %H:%M')" "$(du -h $f | cut -f1)"; done;;
+*) echo "ATTENTION : les donnees actuelles de « $1 » seront remplacees par la sauvegarde."; read -rp 'Taper OUI pour continuer : ' r; [ "$r" = OUI ] || { echo Annule; exit 1; }
+   if [ "$1" = tout ]; then for c in $ORDRE; do rest $c; done; echo 'Reste a faire a la main : opnsense, annuaire.'; else rest "$1" "${2:-}"; fi;;
+esac

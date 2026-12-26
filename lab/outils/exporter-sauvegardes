@@ -1,10 +1,17 @@
 #!/bin/bash
-# Prepare une copie chiffree (AES-256) des dernieres sauvegardes, a recuperer et a garder hors du Proxmox
-set -e; umask 077; S=/srv/sauvegardes; O=/srv/export; mkdir -p $O; F=$O/lab-$(date +%F).tar.gpg
+# Prepare une copie chiffree (AES-256) des dernieres sauvegardes, a telecharger et a garder hors du Proxmox
+set -eu; umask 077; S=/srv/sauvegardes; mkdir -p /srv/export; F=/srv/export/lab-$(date +%F).tar.gpg
 echo "Choisir une phrase secrete d'au moins 16 caracteres. Sans elle, la copie est illisible."
 read -rsp 'Phrase secrete : ' A; echo; read -rsp 'Confirmer : ' B; echo
 [ "$A" = "$B" ] && [ ${#A} -ge 16 ] || { echo 'Phrases differentes ou trop courtes.'; exit 1; }
-L=$(for d in $S/*/; do ls -t $d* 2>/dev/null | head -1; done)
-tar cP $L | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o $F 3<<< "$A"
-gpg --batch --quiet --decrypt --passphrase-fd 3 $F 3<<< "$A" | tar tP | wc -l | sed 's/$/ sauvegardes verifiees/'; unset A B
-sha256sum $F > $F.sha256; ls -lh $F; echo 'La copier sur une cle USB ou un autre ordinateur, puis lancer : rm /srv/export/*'
+L=$(for d in $S/*/; do f=$(ls -t $d* 2>/dev/null | head -1); [ -n "$f" ] && echo $f; done)
+tar cP $L | ionice -c3 gpg --batch --yes --symmetric --cipher-algo AES256 --compress-algo none --passphrase-fd 3 -o $F 3<<< "$A"
+N=$(gpg --batch --quiet --decrypt --passphrase-fd 3 $F 3<<< "$A" | tar tP | wc -l); unset A B
+[ $N = $(echo "$L" | wc -l) ] || { echo 'Relecture impossible : recommencer.'; exit 1; }; echo "$N sauvegardes verifiees"
+# telechargement pendant une heure depuis le poste autorise, puis effacement automatique
+J=$(openssl rand -hex 12); install -d -m 755 /srv/portail-https/copie /srv/portail-https/copie/$J; install -m 644 $F /srv/portail-https/copie/$J/
+systemctl stop lab-export-fin.timer 2>/dev/null || true
+systemd-run -q --unit=lab-export-fin --on-active=3600 find /srv/export /srv/portail-https/copie -mindepth 1 -delete
+M=/var/lib/prometheus/node-exporter/export.prom; printf '# TYPE lab_export_date gauge\nlab_export_date %s\n' $(date +%s) > $M; chmod 644 $M
+echo "Taille : $(du -h $F | cut -f1)"; echo "Empreinte SHA-256 : $(sha256sum $F | cut -c1-64)"
+echo "A telecharger dans l'heure : https://198.51.100.50/copie/$J/$(basename $F)"
