@@ -37,7 +37,7 @@ def nginx():
 def certificate():
     R = []
     for n, f in (('lab.lab.example', '/etc/nginx/pki/lab.crt'), ('autorite-intermediaire', '/etc/step-ca/certs/intermediate_ca.crt'), ('autorite-racine', '/etc/nginx/pki/ca.crt')):
-        a, b = [d.datetime.strptime(x.split('=', 1)[1], '%b %d %H:%M:%S %Y GMT') for x in sh(f'openssl x509 -in {f} -noout -dates').splitlines()]; t = d.datetime.utcnow()
+        a, b = [d.datetime.strptime(x.split('=', 1)[1], '%b %d %H:%M:%S %Y GMT') for x in sh(f'openssl x509 -in {f} -noout -dates').splitlines()]; t = d.datetime.now(d.timezone.utc).replace(tzinfo=None)
         R.append({'cert_name': n, 'age': (t - a).days, 'remaining_days': (b - t).days})
     return (1, R)
 for n in sys.argv[1:]:
