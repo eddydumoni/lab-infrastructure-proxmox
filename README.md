@@ -20,7 +20,7 @@ Dix machines reproduisent le système d'information d'une petite entreprise : pa
 | Fonction | Résultat constaté |
 | --- | --- |
 | Alerte sur une panne réelle de service | Reçue dans ntfy, chaîne Telegram validée |
-| Test de restauration | 16 sauvegardes sur 16 restaurées dans des conteneurs jetables ou relues |
+| Test de restauration | 17 sauvegardes sur 17 restaurées dans des conteneurs jetables ou relues |
 | Copie chiffrée hors site | Créée, relue et rouverte ; mauvaise phrase refusée |
 | Restauration réelle | Uptime Kuma, Oxidized et bastion remis en place |
 | Blocage automatique | Adresse d'essai bloquée sur deux serveurs par CrowdSec |
