@@ -11,7 +11,7 @@ jobs:
   controle:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Données sensibles
         run: bash tests/donnees-sensibles.sh
@@ -30,8 +30,9 @@ jobs:
 
       - name: Playbooks Ansible
         run: |
-          pipx install --force ansible-core
-          pipx inject ansible-core ansible
+          python3 -m venv /tmp/ansible
+          /tmp/ansible/bin/pip install -q ansible
+          export PATH=/tmp/ansible/bin:$PATH
           cd lab/ansible
           for f in *.yml awx/*.yml; do
             [ "$f" = hosts.yml ] || ansible-playbook -i hosts.yml --syntax-check "$f"
