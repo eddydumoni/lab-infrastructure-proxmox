@@ -56,7 +56,7 @@ Dix machines reproduisent le système d'information d'une petite entreprise : pa
 | [4. Sauvegarde](docs/04-sauvegarde.md) | Sauvegarde, test automatique et restauration |
 | [5. Exploitation](docs/05-exploitation.md) | Routine, commandes utiles et dépannage |
 | [Fiches par outil](docs/outils/README.md) | Installer chaque outil seul : 24 fiches |
-| [Schéma modifiable](schemas/architecture.drawio) | Deux pages au format draw.io |
+| [Schéma modifiable](schemas/architecture.drawio) | Architecture et flux, au format [draw.io](https://app.diagrams.net) |
 
 ## Organisation du code
 
@@ -102,6 +102,10 @@ Après un rechargement à chaud des règles, Suricata et le DNS du pare-feu s'ar
 - Un seul hyperviseur : pas de haute disponibilité.
 - Suricata fonctionne en détection, sans blocage.
 - Les outils ne sont pas encore reliés à Active Directory.
+
+## Crédits
+
+Icônes : [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache 2.0) et [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT). Les logos appartiennent à leurs éditeurs respectifs.
 
 ## Auteur
 
