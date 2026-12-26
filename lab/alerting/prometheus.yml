@@ -1,0 +1,49 @@
+global: {scrape_interval: 30s, evaluation_interval: 30s}
+rule_files: [regles.yml]
+alerting: {alertmanagers: [{static_configs: [{targets: ["alertmanager:9093"]}]}]}
+scrape_configs:
+  - {job_name: prometheus, static_configs: [{targets: ["localhost:9090"]}]}
+  - job_name: serveurs
+    static_configs:
+      - {targets: ["192.0.2.5:9100"], labels: {serveur: ADMIN01}}
+      - {targets: ["192.0.2.20:9100"], labels: {serveur: SUPERVISION01}}
+      - {targets: ["192.0.2.21:9100"], labels: {serveur: WAZUH01}}
+      - {targets: ["192.0.2.22:9100"], labels: {serveur: GRAYLOG01}}
+      - {targets: ["192.0.2.30:9100"], labels: {serveur: DEVOPS01}}
+      - {targets: ["192.0.2.40:9100"], labels: {serveur: K3S01}}
+      - {targets: ["192.0.2.15:9100"], labels: {serveur: BASTION01}}
+      - {targets: ["192.0.2.1:9100"], labels: {serveur: FW-OPNSENSE}}
+  - job_name: web
+    scrape_interval: 60s
+    scrape_timeout: 25s
+    metrics_path: /probe
+    params: {module: [web]}
+    static_configs:
+      - {targets: ["http://zabbix.lab.example:8080"], labels: {service: Zabbix}}
+      - {targets: ["http://grafana.lab.example:3000/login"], labels: {service: Grafana}}
+      - {targets: ["http://librenms.lab.example:8000/login"], labels: {service: LibreNMS}}
+      - {targets: ["http://netbox.lab.example:8001/login/"], labels: {service: NetBox}}
+      - {targets: ["http://kuma.lab.example:3001"], labels: {service: Uptime Kuma}}
+      - {targets: ["http://graylog.lab.example:9000"], labels: {service: Graylog}}
+      - {targets: ["https://wazuh.lab.example"], labels: {service: Wazuh}}
+      - {targets: ["http://gitlab.lab.example/users/sign_in"], labels: {service: GitLab}}
+      - {targets: ["http://jenkins.lab.example:8081/login"], labels: {service: Jenkins}}
+      - {targets: ["http://awx.lab.example:30080"], labels: {service: AWX}}
+      - {targets: ["http://bastion.lab.example:8080/"], labels: {service: Bastion}}
+      - {targets: ["http://192.0.2.15:8200/alive"], labels: {service: Coffre-fort}}
+    relabel_configs: [{source_labels: [__address__], target_label: __param_target}, {source_labels: [__param_target], target_label: instance}, {target_label: __address__, replacement: "blackbox:9115"}]
+  - job_name: tcp
+    metrics_path: /probe
+    params: {module: [tcp]}
+    static_configs:
+      - {targets: ["192.0.2.20:49"], labels: {service: TACACS+}}
+      - {targets: ["192.0.2.10:389"], labels: {service: Active Directory}}
+      - {targets: ["192.0.2.21:1514"], labels: {service: Agents Wazuh}}
+    relabel_configs: [{source_labels: [__address__], target_label: __param_target}, {source_labels: [__param_target], target_label: instance}, {target_label: __address__, replacement: "blackbox:9115"}]
+  - job_name: dns
+    metrics_path: /probe
+    params: {module: [dns]}
+    static_configs: [{targets: ["192.0.2.5:53"], labels: {service: DNS}}]
+    relabel_configs: [{source_labels: [__address__], target_label: __param_target}, {source_labels: [__param_target], target_label: instance}, {target_label: __address__, replacement: "blackbox:9115"}]
+  - job_name: windows
+    static_configs: [{targets: ["192.0.2.10:9182"], labels: {serveur: SRV-AD01}}]

@@ -1,0 +1,16 @@
+route:
+  receiver: ntfy
+  group_by: [alertname, serveur, service]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 6h
+  routes:
+    - {matchers: ['alertname="Zabbix"', 'serveur=~"(?i)services.web.*"'], receiver: tableaux}
+receivers:
+  - name: tableaux
+  - name: ntfy
+    webhook_configs: [{url: "http://ntfy/lab-alertes?template=alertmanager", send_resolved: true}]
+inhibit_rules:
+  - {source_matchers: ['alertname="ServeurInjoignable"'], target_matchers: ['severity="warning"'], equal: [serveur]}
+  - {source_matchers: ['alertname=~"ServeurInjoignable|ServiceADArrete"'], target_matchers: ['alertname="Zabbix"'], equal: [serveur]}
+  - {source_matchers: ['alertname="ServeurInjoignable"'], target_matchers: ['alertname="ServiceSystemdEnEchec"'], equal: [serveur]}

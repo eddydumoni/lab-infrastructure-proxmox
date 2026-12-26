@@ -1,0 +1,28 @@
+name: alerting
+x-r: &r {restart: unless-stopped}
+services:
+  prometheus:
+    <<: *r
+    image: prom/prometheus:latest
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=15d","--storage.tsdb.retention.size=4GB"]
+    dns: [192.0.2.5]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro","./regles.yml:/etc/prometheus/regles.yml:ro","prom:/prometheus"]
+    ports: ["9090:9090"]
+  alertmanager:
+    <<: *r
+    image: prom/alertmanager:latest
+    volumes: ["./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro","am:/alertmanager"]
+    ports: ["9093:9093"]
+  blackbox:
+    <<: *r
+    image: prom/blackbox-exporter:latest
+    dns: [192.0.2.5]
+    volumes: ["./blackbox.yml:/etc/blackbox_exporter/config.yml:ro"]
+  ntfy:
+    <<: *r
+    image: binwiederhier/ntfy:latest
+    command: serve
+    environment: {NTFY_BASE_URL: "http://198.51.100.50:8090", NTFY_LISTEN_HTTP: ":80", NTFY_CACHE_FILE: /var/cache/ntfy/cache.db, NTFY_CACHE_DURATION: 168h, NTFY_BEHIND_PROXY: "true", TZ: Europe/Paris}
+    volumes: ["ntfy:/var/cache/ntfy"]
+    ports: ["8090:80"]
+volumes: {prom: {}, am: {}, ntfy: {}}
