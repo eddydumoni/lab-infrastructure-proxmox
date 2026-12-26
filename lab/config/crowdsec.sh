@@ -44,7 +44,7 @@ url: http://192.0.2.20:8090/
 method: POST
 headers: {Content-Type: application/json}
 Y
-mkdir -p /etc/systemd/system/crowdsec.service.d; printf '[Service]\nMemoryMax=180M\nNice=5\n' > /etc/systemd/system/crowdsec.service.d/lab.conf
+mkdir -p /etc/systemd/system/crowdsec.service.d; printf '[Service]\nMemoryMax=420M\nNice=5\n' > /etc/systemd/system/crowdsec.service.d/lab.conf
 systemctl daemon-reload; crowdsec -t -c $C/config.yaml 2>&1 | grep -i 'fatal\|error' || true
 systemctl enable -q crowdsec; systemctl start crowdsec; for i in $(seq 30); do cscli lapi status >/dev/null 2>&1 && break; sleep 2; done
 # 5. bloqueur nftables local

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Certificat HTTPS du lab delivre par step-ca : lab-certificat creer | renouveler | etat
+set -eu; export STEPPATH=/etc/step-ca; P=/etc/nginx/pki; U=https://192.0.2.5:9443; R=$P/ca.crt; S=/etc/step-ca
+mesure(){ local f=/var/lib/prometheus/node-exporter/certificat.prom; { echo '# TYPE lab_certificat_expiration gauge'; for c in lab:$P/lab.crt intermediaire:$S/certs/intermediate_ca.crt racine:$R; do echo "lab_certificat_expiration{certificat=\"${c%%:*}\"} $(date -d "$(openssl x509 -in ${c#*:} -noout -enddate | cut -d= -f2)" +%s)"; done; } > $f.tmp; chmod 644 $f.tmp; mv $f.tmp $f; }
+case "${1:-etat}" in
+creer) T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
+  step ca certificate lab.lab.example $T/lab.crt $T/lab.key --san lab.lab.example --san '*.lab.example' --san lab.example --san 198.51.100.50 --san 192.0.2.5 --provisioner admin --provisioner-password-file $S/provisioner.txt --not-after 2160h --ca-url $U --root $R
+  install -m 644 $T/lab.crt $P/lab.crt; install -m 600 $T/lab.key $P/lab.key; nginx -t -q && systemctl reload nginx;;
+renouveler) step ca renew $P/lab.crt $P/lab.key --force --expires-in "${2:-720h}" --ca-url $U --root $R; nginx -t -q && systemctl reload nginx;;
+esac
+mesure; openssl x509 -in $P/lab.crt -noout -subject -issuer -dates -ext subjectAltName

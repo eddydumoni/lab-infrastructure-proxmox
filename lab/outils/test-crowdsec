@@ -1,0 +1,7 @@
+#!/bin/bash
+# Test de CrowdSec sans attaque : de fausses lignes SSH, avec une adresse reservee a la documentation (203.0.113.50) et l'adresse du poste d'administration
+l(){ for i in $(seq 8); do echo "$(date '+%b %e %T') ADMIN01 sshd[9$i]: Failed password for invalid user essai$i from $1 port 4000$i ssh2" >> /var/log/crowdsec-essai.log; done; }
+l 203.0.113.50; l 203.0.113.10; sleep 25
+echo '# Alertes'; cscli alerts list -l 6; echo '# Adresses bloquees'; cscli decisions list; echo '# Regle nftables'; nft list table ip crowdsec | grep -E '203.0|drop|hook' | cut -c1-140
+echo '# Meme blocage sur BASTION01'; ssh -n root@192.0.2.15 'nft list table ip crowdsec | grep -o "203.0.113.50[^,}]*" | head -2'
+cscli decisions delete --ip 203.0.113.50; : > /var/log/crowdsec-essai.log
