@@ -1,0 +1,13 @@
+- hosts: parc
+  gather_facts: no
+  tasks:
+    - apt: {name: sudo, state: present}
+    - user: {name: oxidized, comment: Lecture de la configuration, shell: /bin/sh, password: '*', system: yes, home: /var/lib/oxidized}
+    - copy: {src: ../outils/etat-config, dest: /usr/local/sbin/etat-config, mode: '0755', owner: root, group: root}
+    - copy: {dest: /etc/sudoers.d/oxidized, mode: '0440', content: "oxidized ALL=(root) NOPASSWD: /usr/local/sbin/etat-config \"\"\n", validate: 'visudo -cf %s'}
+    - file: {path: /var/lib/oxidized/.ssh, state: directory, owner: oxidized, group: oxidized, mode: '0700'}
+    - copy: {dest: /var/lib/oxidized/.ssh/authorized_keys, owner: oxidized, group: oxidized, mode: '0600', content: "from=\"192.0.2.15{{ ',172.16.0.0/12' if inventory_hostname == 'bastion01' else '' }}\",restrict,command=\"sudo -n /usr/local/sbin/etat-config\" {{ cle_oxidized }}\n"}
+    - lineinfile: {path: /etc/ssh/sshd_config.d/20-cis.conf, regexp: '^AllowUsers', line: 'AllowUsers root exploitation awx-ansible oxidized', validate: 'sshd -t -f %s'}
+      register: ssh
+    - service: {name: ssh, state: reloaded}
+      when: ssh.changed

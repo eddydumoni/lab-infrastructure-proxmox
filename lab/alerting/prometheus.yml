@@ -39,6 +39,8 @@ scrape_configs:
       - {targets: ["192.0.2.20:49"], labels: {service: TACACS+}}
       - {targets: ["192.0.2.10:389"], labels: {service: Active Directory}}
       - {targets: ["192.0.2.21:1514"], labels: {service: Agents Wazuh}}
+      - {targets: ["192.0.2.5:9443"], labels: {service: Autorite step-ca}}
+      - {targets: ["192.0.2.15:8888"], labels: {service: Oxidized}}
     relabel_configs: [{source_labels: [__address__], target_label: __param_target}, {source_labels: [__param_target], target_label: instance}, {target_label: __address__, replacement: "blackbox:9115"}]
   - job_name: dns
     metrics_path: /probe
@@ -47,3 +49,9 @@ scrape_configs:
     relabel_configs: [{source_labels: [__address__], target_label: __param_target}, {source_labels: [__param_target], target_label: instance}, {target_label: __address__, replacement: "blackbox:9115"}]
   - job_name: windows
     static_configs: [{targets: ["192.0.2.10:9182"], labels: {serveur: SRV-AD01}}]
+  - job_name: step-ca
+    static_configs: [{targets: ["192.0.2.5:9095"], labels: {serveur: ADMIN01}}]
+  - job_name: crowdsec
+    static_configs:
+      - {targets: ["192.0.2.5:6060"], labels: {serveur: ADMIN01}}
+      - {targets: ["192.0.2.15:6060"], labels: {serveur: BASTION01}}

@@ -1,0 +1,15 @@
+#!/usr/bin/python3
+# Etat d'Oxidized pour Prometheus : derniere lecture reussie de chaque machine
+import json, os, urllib.request, datetime as d
+F = '/var/lib/prometheus/node-exporter/oxidized.prom'; L = ['# TYPE lab_oxidized_derniere_reussite gauge', '# TYPE lab_oxidized_reussi gauge']
+try:
+    for n in json.load(urllib.request.urlopen('http://192.0.2.15:8888/nodes.json', timeout=20)):
+        m = n.get('group') or n['name']; ok = n.get('status') == 'success'
+        L.append('lab_oxidized_reussi{machine="%s"} %d' % (m, ok))
+        t = str(n.get('mtime') or n.get('time') or '')
+        l = n.get('last') or {}; e = l.get('end') if isinstance(l, dict) else None
+        try: L.append('lab_oxidized_derniere_reussite{machine="%s"} %d' % (m, d.datetime.strptime((e or n.get('time'))[:19], '%Y-%m-%d %H:%M:%S').replace(tzinfo=d.timezone.utc if 'UTC' in str(e or n.get('time')) else None).timestamp())) if ok else None
+        except Exception: pass
+    L.append('lab_oxidized_actif 1')
+except Exception: L.append('lab_oxidized_actif 0')
+open(F + '.tmp', 'w').write('\n'.join(L) + '\n'); os.chmod(F + '.tmp', 0o644); os.rename(F + '.tmp', F)

@@ -15,7 +15,7 @@
         mode: '0600'
         content: |
           Banner /etc/issue.net
-          AllowUsers root exploitation awx-ansible
+          AllowUsers root exploitation awx-ansible oxidized
           ClientAliveInterval 300
           ClientAliveCountMax 3
           DisableForwarding yes

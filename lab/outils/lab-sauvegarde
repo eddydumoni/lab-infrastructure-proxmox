@@ -12,6 +12,7 @@ faire opnsense 1 xml.gz "gzip -c /conf/config.xml"
 faire kuma 20 tar.gz "$N tar cz -C /var/lib/docker/volumes/supervision_kuma/_data --exclude=screenshots . 2>/dev/null"
 faire coffre 15 tar.gz "$N tar cz -C /var/lib/docker/volumes/coffre_donnees/_data . /opt/coffre 2>/dev/null"
 faire bastion 15 tar.gz "cd /opt/bastion; docker compose exec -T db sh -c 'pg_dump -U \$POSTGRES_USER \$POSTGRES_DB' > /opt/bastion/base.sql; $N tar cz --exclude=enregistrements /opt/bastion /root/secrets.env 2>/dev/null"
+faire oxidized 15 tar.gz "$N tar cz /opt/oxidized 2>/dev/null"
 faire wazuh 21 tar.gz "$N tar cz /var/ossec/etc /var/ossec/integrations /etc/wazuh-indexer /etc/wazuh-dashboard /etc/filebeat /root/wazuh-install-files.tar 2>/dev/null"
 faire graylog 22 archive.gz "docker exec graylog-mongodb-1 mongodump --quiet --archive --gzip --db graylog"
 faire graylog-config 22 tar.gz "$N tar cz /opt/graylog /root/secrets.env 2>/dev/null"
@@ -22,5 +23,5 @@ faire awx 40 sql.gz "kubectl exec -n awx awx-postgres-15-0 -- pg_dump -U awx awx
 faire awx-secrets 40 yml.gz "kubectl get secrets -n awx -o yaml | gzip"
 # annuaire Active Directory : base, SYSVOL, strategies et DNS
 mkdir -p $D/annuaire; if win /root/lab/windows/sauvegarde-ad.ps1 | grep -q SAUVEGARDE && scp -q Administrator@192.0.2.10:C:/Lab/ad.tgz $D/annuaire/$J.tar.gz && ssh -n Administrator@192.0.2.10 'Remove-Item C:\Lab\ad.tgz' && tar tzf $D/annuaire/$J.tar.gz | grep -q ntds.dit; then echo "$(date +%T) annuaire OK $(du -h $D/annuaire/$J.tar.gz | cut -f1)"; sed -i '/cible="annuaire"/d' $D/etat.prom; echo "lab_sauvegarde_derniere_reussite{cible=\"annuaire\"} $(date +%s)" >> $D/etat.prom; find $D/annuaire -name '*.gz' -mtime +7 -delete; else echo "$(date +%T) annuaire ECHEC"; rm -f $D/annuaire/$J.tar.gz; R=1; fi
-mkdir -p $D/admin01; tar cz /root/lab /etc/ansible /etc/unbound /etc/nginx /root/.ssh /usr/local/sbin /usr/local/bin 2>/dev/null > $D/admin01/$J.tar.gz && { sed -i '/cible="admin01"/d' $D/etat.prom; echo "lab_sauvegarde_derniere_reussite{cible=\"admin01\"} $(date +%s)" >> $D/etat.prom; }; ls -1t $D/admin01/* | tail -n +8 | xargs -r rm -f
+mkdir -p $D/admin01; tar cz /root/lab /etc/ansible /etc/unbound /etc/nginx /etc/step-ca /root/ac-racine /etc/crowdsec /var/lib/crowdsec/data/crowdsec.db /root/.ssh /usr/local/sbin /usr/local/bin 2>/dev/null > $D/admin01/$J.tar.gz && { sed -i '/cible="admin01"/d' $D/etat.prom; echo "lab_sauvegarde_derniere_reussite{cible=\"admin01\"} $(date +%s)" >> $D/etat.prom; }; ls -1t $D/admin01/* | tail -n +8 | xargs -r rm -f
 (echo '# TYPE lab_sauvegarde_derniere_reussite gauge'; cat $D/etat.prom) > $M.tmp; chmod 644 $M.tmp; mv $M.tmp $M; du -sh $D; exit $R

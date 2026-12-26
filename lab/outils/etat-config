@@ -1,0 +1,15 @@
+#!/bin/bash
+# Etat de configuration du serveur, lu par Oxidized. Les secrets sont remplaces par [retire].
+export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
+t(){ printf '\n===== %s =====\n' "$1"; }
+cache(){ sed -E 's/((password|passwd|secret|token|api_?key|jeton|psk|community|passphrase)[A-Za-z_]*["'\'' ]*[:=] *)[^,}]+/\1[retire]/Ig'; }
+t Systeme; hostname; . /etc/os-release; echo "$PRETTY_NAME"
+t Interfaces; ip -br -4 addr show scope global | grep -vE '^(veth|br-|docker|cni|flannel)' | awk '{print $1,$3}'; ip route show default; cat /etc/resolv.conf
+t Pare-feu; cat /etc/nftables-lab.nft 2>/dev/null
+t SSH; sshd -T 2>/dev/null | sort
+t 'Comptes avec connexion'; getent passwd | awk -F: '$7!~/nologin|false|sync/{print $1":"$3":"$7}'; getent group sudo
+t 'Services actives'; systemctl list-unit-files --state=enabled --no-legend | awk '{print $1}' | sort
+t 'Taches planifiees'; for f in /etc/crontab /etc/cron.d/*; do echo "# $f"; grep -v '^#' "$f"; done 2>/dev/null | cache
+command -v docker >/dev/null && { t Conteneurs; docker ps -a --format '{{.Names}} {{.Image}}' | sort; }
+for f in /etc/sysctl.d/*.conf /etc/ssh/sshd_config.d/* /opt/*/compose.y*ml /etc/nginx/conf.d/* /etc/nginx/stream.d/* /etc/nginx/autorises.inc /etc/unbound/unbound.conf.d/* /etc/fail2ban/jail.d/* /etc/crowdsec/acquis.d/* /etc/crowdsec/profiles.yaml /etc/rsyslog.d/*; do [ -f "$f" ] && { t "$f"; cache < "$f"; }; done
+t Paquets; dpkg-query -W -f='${Package} ${Version}\n'

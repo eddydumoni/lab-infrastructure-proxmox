@@ -11,7 +11,7 @@ table inet lab {
     iifname { "docker0", "br-*", "cni0", "flannel.1", "veth*" } accept
     ip protocol icmp limit rate 20/second accept
 {% if inventory_hostname == 'admin01' %}
-    iifname "eth0" ip saddr { {{ navigateurs | join(', ') }} } tcp dport { 80, 443, 13000, 13001, 18000, 18001, 18080, 18081, 18082, 18090, 18200, 19000, 19090, 19093, 40080, 3000, 3001, 8000, 8001, 8080, 8081, 8082, 8090, 8443, 8444, 8446, 9000, 9090, 9093, 30080 } accept
+    iifname "eth0" ip saddr { {{ navigateurs | join(', ') }} } tcp dport { 80, 443, 13000, 13001, 18000, 18001, 18080, 18081, 18082, 18090, 18200, 18888, 19000, 19090, 19093, 40080, 3000, 3001, 8000, 8001, 8080, 8081, 8082, 8090, 8443, 8444, 8446, 9000, 9090, 9093, 30080 } accept
     iifname "eth0" drop
 {% endif %}
     ip saddr { {{ admin_ip }}, 192.0.2.15, 192.0.2.40 } tcp dport 22 accept comment "SSH depuis ADMIN01, le bastion et AWX"
@@ -22,6 +22,13 @@ table inet lab {
 {% endif %}
 {% if udp %}
     ip saddr {{ lab }} udp dport { {{ udp | join(', ') }} } accept
+{% endif %}
+{% if inventory_hostname == 'admin01' %}
+    ip saddr 192.0.2.15 tcp dport 8070 accept comment "CrowdSec : agent du bastion"
+    ip saddr {{ sup_ip }} tcp dport { 6060, 9095 } accept comment "Prometheus : CrowdSec et step-ca"
+{% endif %}
+{% if inventory_hostname == 'bastion01' %}
+    ip saddr {{ sup_ip }} tcp dport 6060 accept comment "Prometheus : CrowdSec"
 {% endif %}
 {% if inventory_hostname == 'wazuh01' %}
     ip saddr {{ sup_ip }} tcp dport 9201 accept comment "Grafana lecture seule"
@@ -36,6 +43,9 @@ table inet lab {
   chain transit {
     type filter hook forward priority -5; policy accept;
     ct state established,related accept
+{% if inventory_hostname == 'bastion01' %}
+    iifname "{{ wan }}" ct original proto-dst 8888 ip saddr != { {{ admin_ip }}, {{ sup_ip }} } drop comment "Oxidized : ADMIN01 et LibreNMS seulement"
+{% endif %}
     iifname "{{ wan }}" ip saddr != {{ lab }} drop comment "Conteneurs joignables depuis le lab seulement"
   }
 {% endif %}

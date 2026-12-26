@@ -1,0 +1,4 @@
+#!/bin/bash
+# Recupere des fichiers du depot GitHub public et remet les adresses du lab : tirer config/oxidized.sh outils/etat-config ...
+set -e; U=https://raw.githubusercontent.com/eddydumoni/lab-infrastructure-proxmox/${REF:-main}/lab
+for f in "$@"; do mkdir -p /root/lab/$(dirname $f); curl -fsSL "$U/$f?$(date +%s)" | sed 's/192\.0\.2\./192.0.2./g; s/198\.51\.100\./198.51.100./g; s/203\.0\.113\.10\b/203.0.113.10/g; s/lab\.example/lab.example/g' > /root/lab/$f; echo "$f $(wc -c < /root/lab/$f)"; done

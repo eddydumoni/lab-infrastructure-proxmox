@@ -7,11 +7,11 @@ groups:
   - {alert: ServiceSystemdEnEchec, expr: 'node_systemd_unit_state{state="failed",name!~"(systemd-networkd-wait-online|sys-kernel|proc-sys|dev-).*"} == 1', for: 5m, labels: {severity: warning}, annotations: {summary: '{{ $labels.name }} en echec sur {{ $labels.serveur }}', description: 'Voir : systemctl status {{ $labels.name }}'}}
 - name: ressources
   rules:
-  - {alert: DisqueBientotPlein, expr: '100*(1-node_filesystem_avail_bytes{mountpoint="/"}/node_filesystem_size_bytes{mountpoint="/"}) > 80', for: 10m, labels: {severity: warning}, annotations: {summary: 'Disque de {{ $labels.serveur }} a {{ $value | humanize }} %', description: 'Quota : 40 Go par VM.'}}
+  - {alert: DisqueBientotPlein, expr: '100*(1-node_filesystem_avail_bytes{mountpoint="/"}/node_filesystem_size_bytes{mountpoint="/"}) > 80', for: 10m, labels: {severity: warning}, annotations: {summary: 'Disque de {{ $labels.serveur }} a {{ $value | humanize }} %', description: 'Quota ecole : 40 Go par VM.'}}
   - {alert: DisqueCritique, expr: '100*(1-node_filesystem_avail_bytes{mountpoint="/"}/node_filesystem_size_bytes{mountpoint="/"}) > 90', for: 5m, labels: {severity: critical}, annotations: {summary: 'Disque de {{ $labels.serveur }} a {{ $value | humanize }} %', description: 'Liberer de la place maintenant.'}}
   - {alert: DisquePleinSous48h, expr: '(predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[6h], 48*3600) < 0) and (count_over_time(node_filesystem_avail_bytes{mountpoint="/"}[6h]) > 600)', for: 1h, labels: {severity: warning}, annotations: {summary: 'Le disque de {{ $labels.serveur }} sera plein sous 48 h', description: 'Projection sur les 6 dernieres heures.'}}
   - {alert: MemoireElevee, expr: '100*(1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes) > 90', for: 10m, labels: {severity: warning}, annotations: {summary: 'Memoire de {{ $labels.serveur }} a {{ $value | humanize }} %', description: 'Le total du lab est limite a 24 Go.'}}
-  - {alert: AttenteDisque, expr: 'rate(node_pressure_io_stalled_seconds_total[10m]) > 0.5', for: 15m, labels: {severity: warning}, annotations: {summary: 'Stockage sature sur {{ $labels.serveur }}', description: 'Stockage partage : verifier ce qui ecrit.'}}
+  - {alert: AttenteDisque, expr: 'rate(node_pressure_io_stalled_seconds_total[10m]) > 0.5', for: 15m, labels: {severity: warning}, annotations: {summary: 'Stockage sature sur {{ $labels.serveur }}', description: 'Stockage partage de l ecole : verifier ce qui ecrit.'}}
 - name: sauvegardes
   rules:
   - {alert: SauvegardeAncienne, expr: 'time() - lab_sauvegarde_derniere_reussite > 93600', for: 10m, labels: {severity: critical}, annotations: {summary: 'Sauvegarde de {{ $labels.cible }} trop ancienne', description: 'Derniere reussite il y a {{ $value | humanizeDuration }}.'}}
@@ -21,9 +21,15 @@ groups:
 - name: securite
   rules:
   - {alert: PareFeuService, expr: 'lab_parefeu_service == 0', labels: {severity: critical}, annotations: {summary: '{{ $labels.service }} etait arrete sur OPNsense', description: 'Relance automatique faite par veille-parefeu.'}}
-  - {alert: DHCPDetecte, expr: 'lab_dhcp_detecte == 1', labels: {severity: critical}, annotations: {summary: 'Un serveur DHCP tourne sur OPNsense', description: 'Interdit sur ce reseau : arreter le service.'}}
+  - {alert: DHCPDetecte, expr: 'lab_dhcp_detecte == 1', labels: {severity: critical}, annotations: {summary: 'Un serveur DHCP tourne sur OPNsense', description: 'Interdit par le reglement : arreter le service.'}}
   - {alert: BastionEchecs, expr: 'lab_bastion_echecs_24h > 5', labels: {severity: warning}, annotations: {summary: 'Echecs de connexion repetes sur le bastion', description: '{{ $value }} echecs en 24 h.'}}
   - {alert: SessionBastionLongue, expr: 'lab_bastion_session_plus_longue_secondes > 28800', labels: {severity: warning}, annotations: {summary: 'Session bastion ouverte depuis plus de 8 h', description: 'Verifier que la session est encore utile.'}}
   - {alert: CertificatExpire, expr: 'probe_ssl_earliest_cert_expiry - time() < 14*86400', for: 1h, labels: {severity: warning}, annotations: {summary: 'Certificat de {{ $labels.service }} bientot expire', description: 'Moins de 14 jours restants.'}}
   - {alert: ServiceADArrete, expr: 'windows_service_state{service=~"(?i)ntds|dns|kdc|netlogon|w32time",state="running"} == 0', for: 3m, labels: {severity: critical}, annotations: {summary: 'Service {{ $labels.service }} arrete sur {{ $labels.serveur }}', description: 'Active Directory peut etre indisponible.'}}
   - {alert: DisqueWindowsPlein, expr: '100*(1-windows_logical_disk_free_bytes{volume="C:"}/windows_logical_disk_size_bytes{volume="C:"}) > 85', for: 10m, labels: {severity: warning}, annotations: {summary: 'Disque C presque plein sur {{ $labels.serveur }}', description: '{{ $value | humanize }} % utilises.'}}
+- name: outils
+  rules:
+  - {alert: CertificatLabExpire, expr: 'lab_certificat_expiration - time() < 20*86400', for: 1h, labels: {severity: critical}, annotations: {summary: 'Certificat {{ $labels.certificat }} non renouvele', description: 'Moins de 20 jours restants : lancer lab-certificat renouveler sur ADMIN01.'}}
+  - {alert: CrowdSecArrete, expr: 'up{job="crowdsec"} == 0', for: 5m, labels: {severity: critical}, annotations: {summary: 'CrowdSec ne repond plus sur {{ $labels.serveur }}', description: 'Verifier : systemctl status crowdsec.'}}
+  - {alert: OxidizedEnEchec, expr: 'lab_oxidized_reussi == 0', for: 3h, labels: {severity: warning}, annotations: {summary: 'Configuration de {{ $labels.machine }} non lue', description: 'Oxidized echoue depuis 3 heures.'}}
+  - {alert: OxidizedArrete, expr: 'lab_oxidized_actif == 0', for: 15m, labels: {severity: warning}, annotations: {summary: 'Oxidized ne repond plus', description: 'Verifier le conteneur oxidized sur BASTION01.'}}

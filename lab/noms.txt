@@ -1,7 +1,7 @@
 1 opnsense gw
-5 admin01 dns
+5 admin01 dns ca
 10 srv-ad01
-15 bastion01 bastion
+15 bastion01 bastion oxidized
 20 supervision01 zabbix grafana librenms netbox kuma radius tacacs
 21 wazuh01 wazuh
 22 graylog01 graylog
