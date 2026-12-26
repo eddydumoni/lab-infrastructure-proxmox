@@ -1,0 +1,5 @@
+[Unit]
+Description=Mise a jour des regles Suricata
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/veille-parefeu regles

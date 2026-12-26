@@ -1,0 +1,5 @@
+[Unit]
+Description=Sauvegarde quotidienne du lab
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lab-sauvegarde

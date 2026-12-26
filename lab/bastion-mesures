@@ -1,0 +1,7 @@
+#!/bin/bash
+cd /opt/bastion; O=/var/lib/prometheus/node-exporter/bastion.prom
+q(){ docker compose exec -T db sh -c 'psql -qAtX -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<< "$1"; }
+{ q "select 'lab_bastion_sessions_actives{connexion=\"'||c.connection_name||'\"} '||count(h.history_id) from guacamole_connection c left join guacamole_connection_history h on h.connection_id=c.connection_id and h.end_date is null and h.start_date>now()-interval '2 days' group by c.connection_name;"
+q "select 'lab_bastion_sessions_24h{connexion=\"'||connection_name||'\",utilisateur=\"'||username||'\"} '||count(*) from guacamole_connection_history where start_date>now()-interval '1 day' group by connection_name,username;"
+q "select 'lab_bastion_session_plus_longue_secondes '||coalesce(round(extract(epoch from max(now()-start_date))),0) from guacamole_connection_history where end_date is null and start_date>now()-interval '2 days';"
+echo "lab_bastion_echecs_24h $(docker compose logs --since 24h guacamole 2>/dev/null | grep -ciE 'authentication attempt.*failed')"; } > $O.tmp && chmod 644 $O.tmp && mv $O.tmp $O

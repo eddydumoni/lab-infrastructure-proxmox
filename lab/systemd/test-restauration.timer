@@ -1,0 +1,7 @@
+[Unit]
+Description=Test de restauration du lab
+[Timer]
+OnCalendar=Sun *-*-* 14:00
+Persistent=false
+[Install]
+WantedBy=timers.target

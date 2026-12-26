@@ -1,0 +1,5 @@
+[Unit]
+Description=Veille du pare-feu
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/veille-parefeu

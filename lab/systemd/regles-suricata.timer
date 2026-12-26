@@ -1,0 +1,7 @@
+[Unit]
+Description=Mise a jour des regles Suricata
+[Timer]
+OnCalendar=05:20
+Persistent=false
+[Install]
+WantedBy=timers.target

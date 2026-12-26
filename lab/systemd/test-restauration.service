@@ -1,0 +1,5 @@
+[Unit]
+Description=Test de restauration du lab
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/test-restauration

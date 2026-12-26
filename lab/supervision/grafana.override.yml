@@ -1,0 +1,10 @@
+services:
+  grafana:
+    environment:
+      GF_PLUGINS_PREINSTALL: grafana-opensearch-datasource
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/dash/vue.json
+      WAZUH_GRAFANA: "${WAZUH_GRAFANA}"
+    volumes:
+      - /opt/alerting/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - /opt/alerting/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - /opt/alerting/dash:/var/lib/dash:ro

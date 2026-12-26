@@ -1,0 +1,1 @@
+for i in ${*:-20 21 22 30}; do timeout 25 ssh -n -o ConnectTimeout=5 root@192.0.2.$i 'echo "=== $(hostname)"; grep -viE "password|user:" /root/install.log | tail -n 3 | cut -c1-130; free -m | awk "NR==2{print \"RAM\",\$3,\"/\",\$2}"; df -h / | awk "NR==2{print \"Disque\",\$3,\"/\",\$2}"; docker ps -a --format "{{.Names}} {{.Status}}" 2>/dev/null'; done

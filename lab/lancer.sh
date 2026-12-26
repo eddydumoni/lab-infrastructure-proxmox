@@ -1,0 +1,1 @@
+for h in ${*:-supervision01 wazuh01 graylog01 devops01}; do ip=$(awk -v h=$h '$1==h{split($2,a,"=");print a[2]}' /etc/ansible/hosts); scp -q $h.sh root@$ip:/root/install.sh; ssh root@$ip 'nohup bash /root/install.sh > /root/install.log 2>&1 < /dev/null &'; echo $h lance; done
