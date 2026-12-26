@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<ruleset documentation_url="http://198.51.100.50:8082/lab/infrastructure">
+    <location url="http://192.0.2.5:8000" prefix="Lab"/>
+    <files>
+        <file description="Regles du lab">lab.rules</file>
+    </files>
+</ruleset>
