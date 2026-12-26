@@ -1,0 +1,25 @@
+#!/bin/bash
+# Remet le mot de passe du compte admin de Jenkins et/ou de Wazuh. Rien n'est affiche ni enregistre en clair.
+#   mot-de-passe-oublie [jenkins] [wazuh]      sans argument : les deux
+O=${*:-jenkins wazuh}
+read -rsp 'Nouveau mot de passe (12 caracteres minimum) : ' P; echo; read -rsp 'Retaper le meme : ' Q; echo
+[ "$P" = "$Q" ] || { echo 'Les deux saisies sont differentes, relancer mot-de-passe-oublie.'; exit 1; }
+[ ${#P} -ge 12 ] || { echo 'Trop court : 12 caracteres minimum, relancer mot-de-passe-oublie.'; exit 1; }
+Hy=$(printf '%s' "$P" | htpasswd -niBC 12 x | cut -d: -f2 | tr -d '\n'); Ha=$(printf '%s' "$P" | htpasswd -niBC 10 x | cut -d: -f2 | tr -d '\n' | sed 's/^\$2y/$2a/')
+teste(){ printf 'user = "admin:%s"\n' "$(printf '%s' "$P" | sed 's/[\\"]/\\&/g')" | curl -sk -m 20 -K - -o /dev/null -w '%{http_code}' "$1"; }
+for o in $O; do case $o in
+jenkins)
+  printf 'jenkins:\n  securityRealm:\n    local:\n      allowsSignup: false\n      users:\n        - id: admin\n          name: Administrateur\n          password: "#jbcrypt:%s"\n' "$Ha" | ssh root@192.0.2.30 'docker exec -i jenkins-jenkins-1 sh -c "umask 077; cat > /var/jenkins_home/casc/20-compte.yaml" && docker restart jenkins-jenkins-1 >/dev/null'
+  echo 'Jenkins redemarre...'; for i in $(seq 60); do sleep 5; C=$(teste http://192.0.2.30:8081/whoAmI/api/json); [ "$C" = 200 ] && break; [ "$C" = 401 ] && [ $i -gt 24 ] && break; done
+  [ "$C" = 200 ] && echo 'Jenkins : connexion admin reussie' || echo "Jenkins : ECHEC (code $C)";;
+wazuh)
+  printf '%s\n%s\n' "$Hy" "$P" | ssh root@192.0.2.21 'read -r H; IFS= read -r P; D=/etc/wazuh-indexer; F=$D/opensearch-security/internal_users.yml
+   R=$(printf "[{\"op\":\"add\",\"path\":\"/hash\",\"value\":\"%s\"}]" "$H" | curl -sk -m 60 --cert $D/certs/admin.pem --key $D/certs/admin-key.pem -H Content-Type:application/json -XPATCH https://127.0.0.1:9200/_plugins/_security/api/internalusers/admin -d @-); echo "Wazuh : $R" | cut -c1-160
+   case "$R" in *OK*) cp -p $F $F.avant; H="$H" python3 - $F <<E
+import os,re,sys
+f=sys.argv[1]; s=open(f).read(); s=re.sub(r"(?m)(^admin:\n(?:[ \t]+.*\n)*?[ \t]+hash: ).*", lambda m: m[1]+chr(34)+os.environ["H"]+chr(34), s, count=1); open(f,"w").write(s)
+E
+   printf "%s" "$P" | filebeat keystore add password --stdin --force >/dev/null 2>&1; systemctl restart filebeat; sleep 5; filebeat test output 2>&1 | grep -E "talk to server|version|ERROR" ;; esac'
+  C=$(printf 'user = "admin:%s"\n' "$(printf '%s' "$P" | sed 's/[\\"]/\\&/g')" | ssh root@192.0.2.21 "curl -sk -m 20 -K - -o /dev/null -w '%{http_code}' https://127.0.0.1:9200/")
+  [ "$C" = 200 ] && echo 'Wazuh : connexion admin reussie' || echo "Wazuh : ECHEC (code $C)";;
+esac; done; unset P Q Hy Ha; echo TERMINE
