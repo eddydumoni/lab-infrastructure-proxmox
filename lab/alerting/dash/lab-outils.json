@@ -372,7 +372,7 @@
   },
   {
    "id": 7,
-   "title": "Copie hors du Proxmox",
+   "title": "Derniere copie hors du Proxmox",
    "type": "stat",
    "datasource": {
     "type": "prometheus",
@@ -412,7 +412,8 @@
         "value": 1209600
        }
       ]
-     }
+     },
+     "noValue": "JAMAIS"
     },
     "overrides": []
    },
