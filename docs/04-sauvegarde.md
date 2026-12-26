@@ -1,6 +1,6 @@
 # Sauvegarde et restauration
 
-ADMIN01 sauvegarde chaque nuit à 3 h 17 les configurations et les bases : supervision, Wazuh, Graylog, GitLab, Jenkins, AWX, OPNsense, bastion, Uptime Kuma, coffre-fort, annuaire Windows et ADMIN01. Les 7 dernières copies sont gardées dans `/srv/sauvegardes`.
+ADMIN01 sauvegarde chaque nuit à 3 h 17 les configurations et les bases : supervision, Wazuh, Graylog, GitLab, Jenkins, AWX, OPNsense, bastion, Uptime Kuma, coffre-fort, Oxidized, annuaire Windows et ADMIN01. Les 7 dernières copies sont gardées dans `/srv/sauvegardes`.
 
 ```bash
 systemctl start lab-sauvegarde            # lancer une sauvegarde
@@ -16,13 +16,38 @@ Chaque dimanche à 14 h, `test-restauration` remonte les dernières bases dans d
 
 > **Limite :** les copies sont sur le même Proxmox que les machines. Si l’hôte tombe en panne, elles sont perdues aussi. En garder une copie ailleurs. De SRV-AD01, seuls l’annuaire, les stratégies et le DNS sont copiés, pas la machine entière. KALI01 n’est pas incluse.
 
-**Mettre une copie à l’abri :** sur ADMIN01, cette commande demande une phrase secrète d’au moins 16 caractères et prépare un fichier chiffré dans `/srv/export`. Le copier ensuite sur une clé USB. La commande est prête mais n’a pas encore été essayée.
+## Copie hors du Proxmox
 
 ```bash
 exporter-sauvegardes
 ```
 
-## Restaurer
+La commande demande une phrase secrète d’au moins 16 caractères, chiffre la dernière copie de chaque cible (AES-256), la relit, puis donne une adresse de téléchargement valable une heure. Une alerte part si la dernière copie a plus de 14 jours. Sans la phrase secrète, la copie est illisible.
+
+## Reprise après la perte de l’hôte
+
+1. Recréer les machines avec l’[installation](02-installation.md).
+2. Installer les outils complémentaires : [step-ca](outils/26-step-ca.md), [CrowdSec](outils/27-crowdsec.md) et [Oxidized](outils/28-oxidized.md), puis `install -m 755 /root/lab/outils/* /usr/local/sbin/`.
+3. Envoyer la copie sur ADMIN01.
+4. Restaurer :
+
+```bash
+lab-restaurer ouvrir /root/lab-DATE.tar.gpg
+lab-restaurer liste
+lab-restaurer opnsense      # refuse une configuration avec DHCP
+lab-restaurer tout          # sauf OPNsense et l’annuaire
+```
+
+| Élément | État |
+| --- | --- |
+| Export, relecture, réouverture | Testé |
+| Uptime Kuma, Oxidized, bastion | Restaurés sur le lab en service |
+| Autres cibles | Script non exécuté |
+| Reconstruction complète sur un hôte neuf | Non testée |
+
+> L’annuaire Windows doit être recréé, puis ses stratégies réimportées. Seule une sauvegarde complète de la machine (`vzdump`) le restaure à l’identique.
+
+## Restaurer à la main
 
 > **Avant toute restauration :** faire un instantané de la machine dans Proxmox. Ces commandes remplacent les données actuelles. Elles n’ont pas été jouées sur le lab en service.
 

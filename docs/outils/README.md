@@ -28,5 +28,8 @@ Chaque fiche se suffit à elle-même : installation, vérification, première co
 | [Windows Server et Active Directory](23-active-directory.md) | Gérer les comptes, les groupes et les règles des postes Windows depuis un seul endroit |
 | [Pare-feu nftables et SSH](24-pare-feu-linux.md) | N’ouvrir que les ports utiles sur un serveur Linux et refuser les connexions par mot de passe |
 | [Sauvegarder et restaurer](25-sauvegarde.md) | Retrouver les données après une erreur |
+| [step-ca](26-step-ca.md) | Délivrer et renouveler les certificats HTTPS internes |
+| [CrowdSec](27-crowdsec.md) | Repérer une adresse qui insiste et la bloquer |
+| [Oxidized](28-oxidized.md) | Garder l’historique des configurations |
 
 Les adresses en `192.0.2.x` sont fictives. `IP_DU_SERVEUR` et `IP_DU_CLIENT` sont à remplacer.

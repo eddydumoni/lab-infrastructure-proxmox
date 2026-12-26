@@ -21,11 +21,14 @@ Dix machines reproduisent le système d'information d'une petite entreprise : pa
 | --- | --- |
 | Alerte sur une panne réelle de service | Reçue dans ntfy, chaîne Telegram validée |
 | Test de restauration | 16 sauvegardes sur 16 restaurées dans des conteneurs jetables ou relues |
+| Copie chiffrée hors site | Créée, relue et rouverte ; mauvaise phrase refusée |
+| Restauration réelle | Uptime Kuma, Oxidized et bastion remis en place |
+| Blocage automatique | Adresse d'essai bloquée sur deux serveurs par CrowdSec |
 | Durcissement CIS des serveurs Linux | De 42 à 47 % avant, de 52 à 58 % après |
 | Déploiement de GitLab à Kubernetes | Réussi, avec validation humaine |
 | Déploiement d'une version cassée | Refusé, version précédente conservée automatiquement |
 | Détection Suricata transmise à Wazuh et Graylog | Test de détection reçu dans les deux outils |
-| Disponibilité | 27 sondes Uptime Kuma en ligne, 20 règles d'alerte Prometheus |
+| Disponibilité | 29 sondes Uptime Kuma, 25 règles d'alerte Prometheus |
 
 ## Aperçu
 
@@ -40,10 +43,10 @@ Dix machines reproduisent le système d'information d'une petite entreprise : pa
 | Domaine | Outils |
 | --- | --- |
 | Réseau et accès | OPNsense, Suricata, Unbound, Nginx, Guacamole, FreeRADIUS, TACACS+ |
-| Identités et secrets | Active Directory, Vaultwarden, autorité de certification interne |
+| Identités et secrets | Active Directory, Vaultwarden, step-ca (ACME) |
 | Supervision | Prometheus, Alertmanager, Grafana, Zabbix, LibreNMS, Uptime Kuma, ntfy |
-| Sécurité et journaux | Wazuh, Graylog, fail2ban, nftables |
-| Inventaire | NetBox, utilisé comme source de l'inventaire Ansible |
+| Sécurité et journaux | Wazuh, Graylog, CrowdSec, fail2ban, nftables |
+| Inventaire et historique | NetBox, source de l'inventaire Ansible, et Oxidized |
 | Automatisation | Ansible, AWX, GitLab CE, Jenkins, K3s |
 
 ## Documentation
@@ -53,9 +56,9 @@ Dix machines reproduisent le système d'information d'une petite entreprise : pa
 | [1. Architecture](docs/01-architecture.md) | Rôle de chaque serveur, réseaux, flux et choix techniques |
 | [2. Installation](docs/02-installation.md) | Reconstruction complète, étape par étape |
 | [3. Sécurité](docs/03-securite.md) | Mesures en place et limites |
-| [4. Sauvegarde](docs/04-sauvegarde.md) | Sauvegarde, test automatique et restauration |
+| [4. Sauvegarde](docs/04-sauvegarde.md) | Sauvegarde, copie chiffrée et reprise après sinistre |
 | [5. Exploitation](docs/05-exploitation.md) | Routine, commandes utiles et dépannage |
-| [Fiches par outil](docs/outils/README.md) | Installer chaque outil seul : 24 fiches |
+| [Fiches par outil](docs/outils/README.md) | Installer chaque outil : 27 fiches |
 | [Schéma modifiable](schemas/architecture.drawio) | Architecture et flux, au format [draw.io](https://app.diagrams.net) |
 
 ## Organisation du code

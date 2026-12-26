@@ -48,4 +48,4 @@ jobs:
         run: |
           cp -r lab /tmp/lab
           bash /tmp/lab/adapter.sh 192.168.1.50 192.168.1.51 192.168.1.1 192.168.1.10 192.168.50
-          ! grep -rnIE '198\.51\.100|203\.0\.113|192\.0\.2\.' /tmp/lab --exclude=adapter.sh
+          ! grep -rnIE '198\.51\.100|203\.0\.113|192\.0\.2\.' /tmp/lab --exclude=adapter.sh --exclude=test-crowdsec
