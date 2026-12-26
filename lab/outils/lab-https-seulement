@@ -6,6 +6,6 @@ else
   [ -f $R ] && { echo "Deja actif"; exit 0; }
   cp $F $G /etc/nginx/conf.d/portail.conf $D/; grep -E ':(8443|8444|8446)' $D/lab.conf > $F; rm $G
   echo 'server { listen 198.51.100.50:80 default_server; include /etc/nginx/autorises.inc; location = /ca.crt { root /srv/portail; } location / { return 301 https://198.51.100.50/; } }' > /etc/nginx/conf.d/portail.conf
-  for p in 3000 3001 8000 8001 8080 8081 8082 8090 9000 9090 9093 30080; do echo "server { listen 198.51.100.50:$p; include /etc/nginx/autorises.inc; return 301 https://198.51.100.50:$((p+10000))\$request_uri; }"; done > $R
+  for p in 3000 3001 8000 8001 8080 8081 8082 8090 8888 9000 9090 9093 30080; do echo "server { listen 198.51.100.50:$p; include /etc/nginx/autorises.inc; return 301 https://198.51.100.50:$((p+10000))\$request_uri; }"; done > $R
 fi
 nginx -t 2>&1 | tail -1; systemctl restart nginx; echo Termine

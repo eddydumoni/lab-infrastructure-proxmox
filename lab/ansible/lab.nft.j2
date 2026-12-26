@@ -11,7 +11,7 @@ table inet lab {
     iifname { "docker0", "br-*", "cni0", "flannel.1", "veth*" } accept
     ip protocol icmp limit rate 20/second accept
 {% if inventory_hostname == 'admin01' %}
-    iifname "eth0" ip saddr { {{ navigateurs | join(', ') }} } tcp dport { 80, 443, 13000, 13001, 18000, 18001, 18080, 18081, 18082, 18090, 18200, 18888, 19000, 19090, 19093, 40080, 3000, 3001, 8000, 8001, 8080, 8081, 8082, 8090, 8443, 8444, 8446, 9000, 9090, 9093, 30080 } accept
+    iifname "eth0" ip saddr { {{ navigateurs | join(', ') }} } tcp dport { 80, 443, 13000, 13001, 18000, 18001, 18080, 18081, 18082, 18090, 18200, 18888, 19000, 19090, 19093, 40080, 3000, 3001, 8000, 8001, 8080, 8081, 8082, 8090, 8443, 8444, 8446, 8888, 9000, 9090, 9093, 30080 } accept
     iifname "eth0" drop
 {% endif %}
     ip saddr { {{ admin_ip }}, 192.0.2.15, 192.0.2.40 } tcp dport 22 accept comment "SSH depuis ADMIN01, le bastion et AWX"
