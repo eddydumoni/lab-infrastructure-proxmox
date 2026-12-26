@@ -47,7 +47,7 @@ annuaire) echo "L'annuaire ne se restaure pas par cette commande : voir la parti
 *) echo "cible inconnue : $c"; return 1;;
 esac; }
 case "${1:-liste}" in
-ouvrir) [ -s "$2" ] || { echo 'fichier absent'; exit 1; }; umask 077; read -rsp 'Phrase secrete : ' A; echo; gpg --batch --quiet --decrypt --passphrase-fd 3 "$2" 3<<< "$A" | tar xPf - && echo "$(ls -d $D/*/ | wc -l) cibles pretes"; unset A;;
+ouvrir) [ -s "$2" ] || { echo 'fichier absent'; exit 1; }; umask 077; read -rsp 'Phrase secrete : ' A; echo; gpg --batch --quiet --decrypt --passphrase-fd 3 "$2" 3<<< "$A" 2>/dev/null | tar xPf - 2>/dev/null && echo "$(ls -d $D/*/ | wc -l) cibles pretes" || echo 'Phrase incorrecte ou fichier abime : rien n a ete remplace.'; unset A;;
 liste) for d in $D/*/; do c=$(basename $d); f=$(der $c); [ -n "$f" ] && printf '%-22s %s  %s\n' $c "$(date -r $f '+%d/%m/%Y %H:%M')" "$(du -h $f | cut -f1)"; done;;
 *) echo "ATTENTION : les donnees actuelles de « $1 » seront remplacees par la sauvegarde."; read -rp 'Taper OUI pour continuer : ' r; [ "$r" = OUI ] || { echo Annule; exit 1; }
    if [ "$1" = tout ]; then for c in $ORDRE; do rest $c; done; echo 'Reste a faire a la main : opnsense, annuaire.'; else rest "$1" "${2:-}"; fi;;
