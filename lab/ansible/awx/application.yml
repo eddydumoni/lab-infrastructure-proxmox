@@ -1,0 +1,32 @@
+- name: Deploiement de l'application de demonstration
+  hosts: k3s01
+  become: true
+  vars:
+    commit: manuel
+    image: nginxinc/nginx-unprivileged:1.29-alpine-slim
+    numero: "{{ lookup('file', '../../deploiement/version.txt') | trim }}"
+    page: "{{ lookup('file', '../../deploiement/index.html') | replace('VERSION', numero) | replace('COMMIT', commit) }}"
+  tasks:
+    - name: Deployer avec retour arriere automatique
+      block:
+        - name: Appliquer la nouvelle version
+          command: k3s kubectl apply -f -
+          args: {stdin: "{{ lookup('template', '../../deploiement/demo.yaml.j2') }}"}
+          changed_when: true
+        - name: Attendre que la nouvelle version reponde
+          command: k3s kubectl -n demo rollout status deployment/demo --timeout=300s
+          changed_when: false
+      rescue:
+        - name: Revenir a la version precedente
+          command: k3s kubectl -n demo rollout undo deployment/demo
+          changed_when: true
+        - name: Signaler l'echec
+          fail: {msg: "Version {{ numero }} refusee : la version precedente est conservee."}
+    - name: Verifier la page
+      uri: {url: "http://127.0.0.1:30090/", return_content: true}
+      register: r
+      retries: 5
+      delay: 5
+      until: r.status == 200 and commit in r.content
+    - name: Resultat
+      debug: {msg: "Version {{ numero }} ({{ commit }}) en ligne"}

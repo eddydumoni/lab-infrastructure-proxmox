@@ -1,0 +1,49 @@
+- hosts: supervision01
+  gather_facts: no
+  tasks:
+    - shell: "grep -q ^SNMP_COMMUNITY= /root/secrets.env || echo SNMP_COMMUNITY=$(openssl rand -hex 12) >> /root/secrets.env; . /root/secrets.env; echo $SNMP_COMMUNITY"
+      register: snmp
+      changed_when: no
+      no_log: yes
+- hosts: wazuh01
+  gather_facts: no
+  tasks:
+    - command: dpkg-query -W -f '${Version}' wazuh-manager
+      register: wver
+      changed_when: no
+- hosts: parc
+  environment: {DEBIAN_FRONTEND: noninteractive}
+  tasks:
+    - name: Paquets de base
+      apt: {name: [prometheus-node-exporter, snmpd, fail2ban, unattended-upgrades, nftables, gnupg, curl, rsyslog, python3-systemd], update_cache: yes, install_recommends: no}
+    - name: Mises a jour de securite automatiques
+      copy: {dest: /etc/apt/apt.conf.d/20auto-upgrades, content: "APT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\nAPT::Periodic::AutocleanInterval \"7\";\n"}
+    - name: SSH par cle uniquement
+      copy: {dest: /etc/ssh/sshd_config.d/10-lab.conf, content: "PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\nX11Forwarding no\nMaxAuthTries 3\nLoginGraceTime 30\n"}
+      notify: ssh
+    - name: fail2ban
+      copy: {dest: /etc/fail2ban/jail.d/lab.conf, content: "[DEFAULT]\nignoreip = 127.0.0.1/8 {{ admin_ip }}\nbantime = 1h\nfindtime = 10m\nmaxretry = 4\nbanaction = nftables\n[sshd]\nenabled = true\nbackend = systemd\n"}
+      notify: fail2ban
+    - name: SNMP reserve a LibreNMS
+      copy: {dest: /etc/snmp/snmpd.conf, mode: '0600', content: "agentaddress udp:161\nrocommunity {{ hostvars['supervision01'].snmp.stdout }} {{ sup_ip }}\nrocommunity {{ hostvars['supervision01'].snmp.stdout }} 172.16.0.0/12\nsysLocation Lab Proxmox\nsysContact admin@lab.example\nsysName {{ inventory_hostname }}.lab.example\n"}
+      no_log: yes
+      notify: snmpd
+    - name: Metriques systemd
+      copy: {dest: /etc/default/prometheus-node-exporter, content: "ARGS=\"--collector.systemd --collector.textfile.directory=/var/lib/prometheus/node-exporter\"\n"}
+      notify: node
+    - name: Cle du depot Wazuh
+      shell: curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --dearmor -o /usr/share/keyrings/wazuh-lab.gpg && chmod 644 /usr/share/keyrings/wazuh-lab.gpg
+      args: {creates: /usr/share/keyrings/wazuh-lab.gpg}
+      when: inventory_hostname != 'wazuh01'
+    - name: Agent Wazuh
+      shell: "echo 'deb [signed-by=/usr/share/keyrings/wazuh-lab.gpg] https://packages.wazuh.com/4.x/apt/ stable main' > /etc/apt/sources.list.d/wazuh.list; apt-get update -q; WAZUH_MANAGER=192.0.2.21 WAZUH_AGENT_NAME={{ inventory_hostname }} apt-get install -yq wazuh-agent={{ hostvars['wazuh01'].wver.stdout }}; apt-mark hold wazuh-agent"
+      args: {creates: /var/ossec/bin/wazuh-agentd}
+      when: inventory_hostname != 'wazuh01'
+    - name: Demarrage de l'agent Wazuh
+      systemd: {name: wazuh-agent, enabled: yes, state: started, daemon_reload: yes}
+      when: inventory_hostname != 'wazuh01'
+  handlers:
+    - {name: ssh, systemd: {name: ssh, state: reloaded}, failed_when: no}
+    - {name: fail2ban, systemd: {name: fail2ban, state: restarted, enabled: yes}}
+    - {name: snmpd, systemd: {name: snmpd, state: restarted, enabled: yes}}
+    - {name: node, systemd: {name: prometheus-node-exporter, state: restarted, enabled: yes}}

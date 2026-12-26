@@ -1,0 +1,7 @@
+# Publie l'espace du disque principal, sinon Zabbix ne le voit pas
+- hosts: parc
+  gather_facts: no
+  serial: 2
+  tasks:
+    - lineinfile: {path: /etc/snmp/snmpd.conf, line: 'disk / 10%', insertafter: EOF}
+    - service: {name: snmpd, state: restarted}

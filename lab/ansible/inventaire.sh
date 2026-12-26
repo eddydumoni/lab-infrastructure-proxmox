@@ -1,0 +1,2 @@
+scp -q netbox.py root@192.0.2.20:/tmp/netbox.py; ssh -n root@192.0.2.20 'docker cp -q /tmp/netbox.py supervision-netbox-1:/tmp/netbox.py; docker exec supervision-netbox-1 sh -c "/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py shell < /tmp/netbox.py" 2>&1 | grep -E "NETBOX|Error"'
+ssh -n root@192.0.2.20 '. /root/secrets.env; for i in 1 5 15 20 21 22 30 40; do docker exec -u librenms supervision-librenms-1 lnms device:add 192.0.2.$i --v2c -c $SNMP_COMMUNITY 2>&1 | tail -1 | sed "s/$SNMP_COMMUNITY/***/g"; done'

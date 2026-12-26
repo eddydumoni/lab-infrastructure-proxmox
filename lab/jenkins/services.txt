@@ -1,0 +1,13 @@
+Grafana http://192.0.2.20:3000/login
+Zabbix http://192.0.2.20:8080/
+LibreNMS http://192.0.2.20:8000/login
+NetBox http://192.0.2.20:8001/login/
+UptimeKuma http://192.0.2.20:3001/
+Prometheus http://192.0.2.20:9090/-/healthy
+Alertmanager http://192.0.2.20:9093/-/healthy
+ntfy http://192.0.2.20:8090/v1/health
+Graylog http://192.0.2.22:9000/
+Wazuh https://192.0.2.21/
+Bastion http://192.0.2.15:8080/
+GitLab http://192.0.2.30/users/sign_in
+AWX http://192.0.2.40:30080/

@@ -1,0 +1,42 @@
+#!/usr/sbin/nft -f
+# Genere par Ansible - table dediee, les tables Docker et Kubernetes ne sont pas touchees
+table inet lab
+delete table inet lab
+table inet lab {
+  chain entree {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname "lo" accept
+    iifname { "docker0", "br-*", "cni0", "flannel.1", "veth*" } accept
+    ip protocol icmp limit rate 20/second accept
+{% if inventory_hostname == 'admin01' %}
+    iifname "eth0" ip saddr { {{ navigateurs | join(', ') }} } tcp dport { 80, 443, 13000, 13001, 18000, 18001, 18080, 18081, 18082, 18090, 18200, 19000, 19090, 19093, 40080, 3000, 3001, 8000, 8001, 8080, 8081, 8082, 8090, 8443, 8444, 8446, 9000, 9090, 9093, 30080 } accept
+    iifname "eth0" drop
+{% endif %}
+    ip saddr { {{ admin_ip }}, 192.0.2.15, 192.0.2.40 } tcp dport 22 accept comment "SSH depuis ADMIN01, le bastion et AWX"
+    ip saddr {{ sup_ip }} tcp dport 9100 accept comment "Prometheus"
+    ip saddr {{ sup_ip }} udp dport 161 accept comment "LibreNMS"
+{% if tcp %}
+    ip saddr {{ lab }} tcp dport { {{ tcp | join(', ') }} } accept
+{% endif %}
+{% if udp %}
+    ip saddr {{ lab }} udp dport { {{ udp | join(', ') }} } accept
+{% endif %}
+{% if inventory_hostname == 'wazuh01' %}
+    ip saddr {{ sup_ip }} tcp dport 9201 accept comment "Grafana lecture seule"
+{% endif %}
+{% if inventory_hostname == 'k3s01' %}
+    ip saddr {{ admin_ip }} tcp dport 6443 accept comment "kubectl"
+    ip saddr 10.42.0.0/16 accept
+{% endif %}
+    limit rate 5/minute log prefix "LAB-REFUS "
+  }
+{% if inventory_hostname != 'admin01' %}
+  chain transit {
+    type filter hook forward priority -5; policy accept;
+    ct state established,related accept
+    iifname "{{ wan }}" ip saddr != {{ lab }} drop comment "Conteneurs joignables depuis le lab seulement"
+  }
+{% endif %}
+}

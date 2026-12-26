@@ -1,0 +1,18 @@
+- hosts: parc
+  gather_facts: no
+  vars: {navigateurs: [203.0.113.10]}
+  tasks:
+    - name: Regles
+      template: {src: lab.nft.j2, dest: /etc/nftables-lab.nft, mode: '0600', validate: 'nft -c -f %s'}
+    - name: Service
+      copy: {dest: /etc/systemd/system/parefeu-lab.service, content: "[Unit]\nDescription=Pare-feu du lab (nftables)\nAfter=network-pre.target nftables.service\nBefore=network.target\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/sbin/nft -f /etc/nftables-lab.nft\nExecReload=/usr/sbin/nft -f /etc/nftables-lab.nft\nExecStop=/usr/sbin/nft delete table inet lab\n[Install]\nWantedBy=multi-user.target\n"}
+    - name: Retour arriere automatique dans 3 minutes si la connexion est perdue
+      shell: systemctl stop secours-parefeu.timer 2>/dev/null; systemctl reset-failed secours-parefeu.service 2>/dev/null; systemd-run --unit=secours-parefeu --on-active=180 systemctl stop parefeu-lab
+    - name: Activation
+      shell: systemctl daemon-reload; systemctl enable parefeu-lab; systemctl restart parefeu-lab
+    - name: Reconnexion
+      meta: reset_connection
+    - name: Test de connexion
+      ping:
+    - name: Connexion conservee, annulation du retour arriere
+      command: systemctl stop secours-parefeu.timer

@@ -1,0 +1,5 @@
+- hosts: parc
+  gather_facts: no
+  tasks:
+    - copy: {dest: /etc/rsyslog.d/90-graylog.conf, content: "*.info;auth,authpriv.*;cron.warning action(type=\"omfwd\" target=\"192.0.2.22\" port=\"1514\" protocol=\"udp\" template=\"RSYSLOG_SyslogProtocol23Format\")\n"}
+    - systemd: {name: rsyslog, state: restarted, enabled: yes}

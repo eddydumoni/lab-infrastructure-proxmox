@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+import json,sys,urllib.request
+c=json.load(open('/var/ossec/etc/telegram.json')); a=json.load(open(sys.argv[1])); r=a.get('rule',{})
+t='SECURITE niveau %s - %s\n%s\nRegle %s'%(r.get('level'),a.get('agent',{}).get('name'),r.get('description'),r.get('id'))
+s=a.get('data',{}).get('srcip')
+if s: t+='\nSource '+s
+urllib.request.urlopen(urllib.request.Request('https://api.telegram.org/bot%s/sendMessage'%c['jeton'],json.dumps({'chat_id':c['chat'],'text':t}).encode(),{'Content-Type':'application/json'}),timeout=15)

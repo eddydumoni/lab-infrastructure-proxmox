@@ -1,0 +1,46 @@
+- hosts: bastion01
+  environment: {DEBIAN_FRONTEND: noninteractive}
+  tasks:
+    - apt: {name: [curl, ca-certificates, openssl, python3], update_cache: yes}
+    - shell: command -v docker || curl -fsSL https://get.docker.com | sh
+      args: {creates: /usr/bin/docker}
+    - shell: |
+        umask 077; S=/root/secrets.env; touch $S; for v in GUAC_DB GUAC_ADMIN; do grep -q "^$v=" $S || echo "$v=$(openssl rand -hex 14)" >> $S; done
+        mkdir -p /opt/bastion/init /opt/bastion/enregistrements; ln -sf $S /opt/bastion/.env; chown 1000:1001 /opt/bastion/enregistrements; chmod 2770 /opt/bastion/enregistrements
+        [ -f /root/.ssh/bastion ] || { mkdir -p /root/.ssh; ssh-keygen -q -t rsa -b 4096 -m PEM -N '' -C bastion -f /root/.ssh/bastion; }
+        cat /root/.ssh/bastion.pub
+      register: cle
+      changed_when: no
+    - copy:
+        dest: /opt/bastion/compose.yml
+        content: |
+          name: bastion
+          services:
+            db:
+              image: postgres:17-alpine
+              restart: unless-stopped
+              environment: {POSTGRES_DB: guacamole, POSTGRES_USER: guacamole, POSTGRES_PASSWORD: "${GUAC_DB}"}
+              volumes: ["db:/var/lib/postgresql/data", "./init:/docker-entrypoint-initdb.d:ro"]
+              healthcheck: {test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U guacamole"], interval: 5s, retries: 30}
+            guacd:
+              image: guacamole/guacd:1.6.0
+              restart: unless-stopped
+              volumes: ["./enregistrements:/var/lib/guacamole/recordings"]
+            guacamole:
+              image: guacamole/guacamole:1.6.0
+              restart: unless-stopped
+              depends_on: {db: {condition: service_healthy}, guacd: {condition: service_started}}
+              environment: {GUACD_HOSTNAME: guacd, POSTGRESQL_ENABLED: "true", POSTGRESQL_HOSTNAME: db, POSTGRESQL_DATABASE: guacamole, POSTGRESQL_USERNAME: guacamole, POSTGRESQL_PASSWORD: "${GUAC_DB}", RECORDING_ENABLED: "true", RECORDING_SEARCH_PATH: /var/lib/guacamole/recordings, WEBAPP_CONTEXT: ROOT, REMOTE_IP_VALVE_ENABLED: "true", BAN_ENABLED: "true", JAVA_OPTS: "-Xmx320m", TZ: Europe/Paris}
+              volumes: ["./enregistrements:/var/lib/guacamole/recordings:ro"]
+              ports: ["8080:8080"]
+          volumes: {db: {}}
+    - shell: "cd /opt/bastion; [ -s init/01.sql ] || { docker run --rm guacamole/guacamole:1.6.0 /opt/guacamole/bin/initdb.sh --postgresql > init/01.sql; chmod 755 init; chmod 644 init/01.sql; }; docker compose up -d; grep -c 'CREATE TABLE' init/01.sql"
+    - copy: {dest: /etc/cron.d/bastion, content: "30 4 * * * root find /opt/bastion/enregistrements -type f -mtime +30 -delete\n"}
+- hosts: parc:kali01:!bastion01
+  gather_facts: no
+  tasks:
+    - apt: {name: sudo, state: present}
+    - user: {name: exploitation, comment: Acces via le bastion, shell: /bin/bash, password: '*'}
+    - copy: {dest: /etc/sudoers.d/exploitation, mode: '0440', content: "exploitation ALL=(ALL) NOPASSWD: ALL\n", validate: 'visudo -cf %s'}
+    - file: {path: /home/exploitation/.ssh, state: directory, owner: exploitation, group: exploitation, mode: '0700'}
+    - copy: {dest: /home/exploitation/.ssh/authorized_keys, owner: exploitation, group: exploitation, mode: '0600', content: "from=\"192.0.2.15\" {{ hostvars['bastion01'].cle.stdout }}\n"}

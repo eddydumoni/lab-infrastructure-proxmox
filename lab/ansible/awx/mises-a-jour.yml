@@ -1,0 +1,11 @@
+- name: Mises a jour, une machine a la fois
+  hosts: all
+  become: yes
+  serial: 1
+  tasks:
+    - name: Paquets
+      apt: {update_cache: yes, upgrade: safe}
+    - name: Redemarrage necessaire
+      stat: {path: /var/run/reboot-required}
+      register: r
+    - debug: {msg: "{{ 'A redemarrer' if r.stat.exists else 'Aucun redemarrage necessaire' }}"}

@@ -1,0 +1,7 @@
+<group name="lab,suricata,ids,">
+  <rule id="100211" level="0"><decoded_as>lab-suricata</decoded_as><description>Suricata : message de service</description></rule>
+  <rule id="100212" level="4"><if_sid>100211</if_sid><field name="ids.signature">\.+</field><description>Suricata : $(ids.signature)</description></rule>
+  <rule id="100213" level="6"><if_sid>100212</if_sid><field name="ids.priorite">^2$</field><description>Suricata, priorite moyenne : $(ids.signature)</description></rule>
+  <rule id="100214" level="10"><if_sid>100212</if_sid><field name="ids.priorite">^1$</field><description>Suricata, priorite haute : $(ids.signature)</description></rule>
+  <rule id="100215" level="3"><if_sid>100212,100213,100214</if_sid><field name="ids.signature">Telegram</field><srcip>192.0.2.0/24</srcip><srcip>198.51.100.254</srcip><description>Suricata : envoi de notifications Telegram, attendu</description></rule>
+</group>

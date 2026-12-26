@@ -1,0 +1,16 @@
+- name: Etat du parc
+  hosts: all
+  become: yes
+  tasks:
+    - name: Mises a jour en attente
+      shell: apt-get -s upgrade | grep -c ^Inst || true
+      register: maj
+      changed_when: false
+    - name: Services en echec
+      command: systemctl --failed --no-legend --plain
+      register: echecs
+      changed_when: false
+    - name: Resume
+      vars: {racine: "{{ ansible_mounts | selectattr('mount','equalto','/') | first }}"}
+      debug:
+        msg: "{{ ansible_distribution }} {{ ansible_distribution_version }} | actif depuis {{ (ansible_uptime_seconds / 3600) | round(1) }} h | disque {{ (100 - 100 * racine.size_available / racine.size_total) | round }} % | {{ maj.stdout }} mises a jour | {{ echecs.stdout_lines | length }} service en echec"

@@ -1,0 +1,27 @@
+# Configuration de Jenkins par code - les secrets sont lus dans des fichiers du serveur
+jenkins:
+  systemMessage: "Lab - configuration geree par code dans GitLab (lab/infrastructure/jenkins)"
+  numExecutors: 1
+  authorizationStrategy:
+    loggedInUsersCanDoAnything: {allowAnonymousRead: false}
+unclassified:
+  location: {url: "http://198.51.100.50:8081/"}
+appearance:
+  locale: {systemLocale: "fr", ignoreAcceptLanguage: true}
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword: {scope: GLOBAL, id: gitlab-lecture, description: "GitLab en lecture seule", username: "${readFile:/var/jenkins_home/lab/gitlab-compte}", password: "${readFile:/var/jenkins_home/lab/gitlab-jeton}"}
+jobs:
+  - script: |
+      def tache = { nom, texte, fichier, heure ->
+        pipelineJob(nom) {
+          description(texte)
+          logRotator { numToKeep(20) }
+          properties { disableConcurrentBuilds(); pipelineTriggers { triggers { cron { spec(heure) } } } }
+          definition { cpsScm { lightweight(true); scriptPath(fichier); scm { git { branch('main'); remote { url('http://192.0.2.30/lab/infrastructure.git'); credentials('gitlab-lecture') } } } } }
+        }
+      }
+      tache('controle-services', 'Verifie que chaque service web repond et que son certificat est valide', 'jenkins/Jenkinsfile.services', 'H */4 * * *')
+      tache('controle-secrets', 'Cherche des secrets oublies dans le code du lab', 'jenkins/Jenkinsfile.secrets', 'H 6 * * *')

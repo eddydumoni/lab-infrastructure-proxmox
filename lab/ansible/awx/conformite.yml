@@ -1,0 +1,22 @@
+- name: Controle de conformite
+  hosts: all
+  become: yes
+  tasks:
+    - name: Configuration SSH effective
+      command: sshd -T
+      register: ssh
+      changed_when: false
+    - name: Mot de passe SSH refuse et root par cle seulement
+      assert:
+        that:
+          - "'passwordauthentication no' in ssh.stdout"
+          - "'permitrootlogin without-password' in ssh.stdout or 'permitrootlogin prohibit-password' in ssh.stdout or 'permitrootlogin no' in ssh.stdout"
+    - name: Services de securite actifs
+      command: "systemctl is-active {{ item }}"
+      changed_when: false
+      loop: [parefeu-lab, fail2ban, rsyslog]
+    - name: Aucun serveur DHCP
+      shell: ss -Hlnup | awk '{print $4}' | grep -E ':(67|547)$'
+      register: dhcp
+      changed_when: false
+      failed_when: dhcp.rc == 0

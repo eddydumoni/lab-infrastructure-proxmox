@@ -1,0 +1,21 @@
+- hosts: wazuh01
+  gather_facts: no
+  tasks:
+    - copy: {src: wazuh/lab_rules.xml, dest: /var/ossec/etc/rules/lab_rules.xml, owner: wazuh, group: wazuh, mode: '0660'}
+    - copy: {src: "wazuh/{{ item }}", dest: "/var/ossec/integrations/{{ item }}", owner: root, group: wazuh, mode: '0750'}
+      loop: [custom-ntfy, custom-ntfy.py, custom-telegram]
+    - blockinfile:
+        path: /var/ossec/etc/ossec.conf
+        marker: "<!-- {mark} LAB -->"
+        insertafter: EOF
+        block: |
+          <ossec_config>
+            <integration>
+              <name>custom-ntfy</name>
+              <hook_url>http://192.0.2.20:8090</hook_url>
+              <level>10</level>
+              <alert_format>json</alert_format>
+            </integration>
+          </ossec_config>
+    - command: /var/ossec/bin/wazuh-analysisd -t
+    - systemd: {name: wazuh-manager, state: restarted}

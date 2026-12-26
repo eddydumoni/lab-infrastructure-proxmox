@@ -1,0 +1,16 @@
+pipeline {
+  agent any
+  options { timestamps(); timeout(time: 10, unit: 'MINUTES') }
+  stages {
+    stage('Services') {
+      steps { sh '''set +x
+E=0
+while read N U; do C=$(curl -skL -m 30 -o /dev/null -w '%{http_code} en %{time_total}s' $U) || C="injoignable ($C)"; echo "$N : $C"; case $C in 2*) ;; *) E=1;; esac; done < jenkins/services.txt
+exit $E''' }
+    }
+    stage('Certificat Wazuh') {
+      steps { sh '''set +x
+echo | openssl s_client -connect 192.0.2.21:443 2>/dev/null | openssl x509 -noout -enddate -checkend 2592000''' }
+    }
+  }
+}

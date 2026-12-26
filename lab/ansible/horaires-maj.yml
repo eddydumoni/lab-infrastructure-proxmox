@@ -1,0 +1,8 @@
+# Une machine a la fois : le stockage partage ne supporte pas toutes les mises a jour en meme temps
+- hosts: parc
+  gather_facts: no
+  vars: {heures: {admin01: '04:05', bastion01: '04:25', supervision01: '04:45', wazuh01: '05:05', graylog01: '05:25', devops01: '05:45', k3s01: '06:05'}}
+  tasks:
+    - file: {path: /etc/systemd/system/apt-daily-upgrade.timer.d, state: directory}
+    - copy: {dest: /etc/systemd/system/apt-daily-upgrade.timer.d/lab.conf, content: "[Timer]\nOnCalendar=\nOnCalendar=*-*-* {{ heures[inventory_hostname] }}\nRandomizedDelaySec=0\nPersistent=false\n"}
+    - systemd: {daemon_reload: yes, name: apt-daily-upgrade.timer, state: restarted}

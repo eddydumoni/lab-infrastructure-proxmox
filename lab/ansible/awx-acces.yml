@@ -1,0 +1,16 @@
+# Compte et cle reserves a AWX, utilisables seulement depuis K3S01
+- hosts: parc
+  gather_facts: no
+  tasks:
+    - name: Compte awx-ansible
+      user: {name: awx-ansible, shell: /bin/bash, password: '*', comment: Automatisation AWX}
+    - name: Cle publique limitee a K3S01
+      ansible.posix.authorized_key:
+        user: awx-ansible
+        exclusive: yes
+        key: "{{ lookup('file', '/root/.ssh/awx.pub') }}"
+        key_options: 'from="192.0.2.40,10.42.0.0/16",no-agent-forwarding,no-port-forwarding,no-X11-forwarding'
+    - name: Paquet sudo
+      apt: {name: sudo, state: present}
+    - name: Droits sudo
+      copy: {dest: /etc/sudoers.d/awx-ansible, content: "awx-ansible ALL=(ALL) NOPASSWD: ALL\n", mode: '0440', validate: 'visudo -cf %s'}

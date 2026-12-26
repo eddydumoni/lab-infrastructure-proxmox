@@ -1,0 +1,8 @@
+<decoder name="lab-suricata">
+  <program_name>^suricata</program_name>
+</decoder>
+<decoder name="lab-suricata-alerte">
+  <parent>lab-suricata</parent>
+  <regex type="pcre2">\[(\d+:\d+:\d+)\] (.+?) \[Classification: (.+?)\] \[Priority: (\d)\] \{(\w+)\} (\d+\.\d+\.\d+\.\d+):?(\d*) -> (\d+\.\d+\.\d+\.\d+):?(\d*)</regex>
+  <order>id, ids.signature, ids.classe, ids.priorite, protocol, srcip, srcport, dstip, dstport</order>
+</decoder>

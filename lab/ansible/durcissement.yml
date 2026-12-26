@@ -1,0 +1,78 @@
+# Durcissement inspire du guide CIS Debian 13, limite a ce qui ne gene pas les services du lab
+- hosts: parc
+  gather_facts: no
+  serial: 1
+  vars: {texte: "Acces reserve aux personnes autorisees. Les connexions sont enregistrees.\n"}
+  tasks:
+    - name: Paquets installes sans ecriture forcee, le disque partage est lent
+      copy: {dest: /etc/dpkg/dpkg.cfg.d/lab, content: "force-unsafe-io\n", mode: '0644'}
+    - name: Bannieres
+      copy: {dest: "{{ item }}", content: "{{ texte }}", mode: '0644'}
+      loop: [/etc/motd, /etc/issue, /etc/issue.net]
+    - name: SSH
+      copy:
+        dest: /etc/ssh/sshd_config.d/20-cis.conf
+        mode: '0600'
+        content: |
+          Banner /etc/issue.net
+          AllowUsers root exploitation awx-ansible
+          ClientAliveInterval 300
+          ClientAliveCountMax 3
+          DisableForwarding yes
+          MaxStartups 10:30:60
+          MaxAuthTries 4
+          LoginGraceTime 60
+          MACs -hmac-md5,hmac-md5-96,hmac-sha1,hmac-sha1-96,umac-64@openssh.com,hmac-md5-etm@openssh.com,hmac-md5-96-etm@openssh.com,hmac-ripemd160,hmac-sha1-etm@openssh.com,hmac-sha1-96-etm@openssh.com,umac-64-etm@openssh.com
+    - name: Test puis redemarrage de SSH, retour arriere en cas d echec
+      shell: mkdir -p /run/sshd; sshd -t && { systemctl disable --now ssh.socket 2>/dev/null; systemctl enable ssh; systemctl stop ssh; systemctl reset-failed ssh; sleep 2; systemctl start ssh && sleep 1 && systemctl is-active ssh; } || { rm -f /etc/ssh/sshd_config.d/20-cis.conf; systemctl disable --now ssh.socket; systemctl stop ssh; systemctl reset-failed ssh ssh.socket; sleep 2; systemctl start ssh; exit 1; }
+    - name: Droits des taches planifiees
+      file: {path: "{{ item.p }}", mode: "{{ item.m }}", owner: root, group: root}
+      loop: [{p: /etc/crontab, m: '0600'}, {p: /etc/cron.hourly, m: '0700'}, {p: /etc/cron.daily, m: '0700'}, {p: /etc/cron.weekly, m: '0700'}, {p: /etc/cron.monthly, m: '0700'}, {p: /etc/cron.d, m: '0700'}]
+    - name: Journal de sudo
+      copy: {dest: /etc/sudoers.d/journal, content: "Defaults use_pty\nDefaults logfile=\"/var/log/sudo.log\"\n", mode: '0440', validate: 'visudo -cf %s'}
+    - name: Groupe autorise a utiliser su
+      group: {name: sugroup}
+    - name: Restriction de su
+      lineinfile: {path: /etc/pam.d/su, regexp: '^#?\s*auth\s+required\s+pam_wheel.so', line: 'auth required pam_wheel.so use_uid group=sugroup', insertafter: 'pam_rootok'}
+    - name: Regles des futurs mots de passe
+      lineinfile: {path: /etc/login.defs, regexp: "^{{ item.k }}\\s", line: "{{ item.k }} {{ item.v }}"}
+      loop: [{k: PASS_MAX_DAYS, v: 365}, {k: PASS_MIN_DAYS, v: 1}, {k: PASS_WARN_AGE, v: 7}]
+    - name: Qualite des mots de passe
+      apt: {name: libpam-pwquality, state: present}
+    - file: {path: /etc/security/pwquality.conf.d, state: directory}
+    - name: Douze caracteres minimum
+      copy: {dest: /etc/security/pwquality.conf.d/lab.conf, content: "minlen = 12\nmaxrepeat = 3\n", mode: '0644'}
+    - name: Client telnet retire
+      apt: {name: [inetutils-telnet, telnet], state: absent}
+- hosts: k3s01
+  gather_facts: no
+  tasks:
+    - name: Audit systeme
+      apt: {name: [auditd, audispd-plugins], state: present}
+    - name: Regles d'audit
+      copy:
+        dest: /etc/audit/rules.d/50-lab.rules
+        mode: '0640'
+        content: |
+          -w /etc/sudoers -p wa -k scope
+          -w /etc/sudoers.d -p wa -k scope
+          -w /var/log/sudo.log -p wa -k sudo_log_file
+          -a always,exit -F arch=b64 -S adjtimex,settimeofday -F key=time-change
+          -w /etc/localtime -p wa -k time-change
+          -a always,exit -F arch=b64 -S sethostname,setdomainname -F key=system-locale
+          -w /etc/hosts -p wa -k system-locale
+          -w /etc/network -p wa -k system-locale
+          -w /etc/group -p wa -k identity
+          -w /etc/passwd -p wa -k identity
+          -w /etc/gshadow -p wa -k identity
+          -w /etc/shadow -p wa -k identity
+          -w /etc/security/opasswd -p wa -k identity
+          -w /var/run/utmp -p wa -k session
+          -w /var/log/wtmp -p wa -k session
+          -w /var/log/btmp -p wa -k session
+          -w /var/log/lastlog -p wa -k logins
+          -a always,exit -F path=/usr/sbin/usermod -F perm=x -F auid>=1000 -F auid!=unset -k usermod
+          -a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F auid>=1000 -F auid!=unset -k kernel_modules
+    - name: Chargement
+      shell: augenrules --load; systemctl enable --now auditd; auditctl -l | wc -l
+      register: a
