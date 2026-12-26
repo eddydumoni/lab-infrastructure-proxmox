@@ -1,0 +1,33 @@
+# Applications visibles dans LibreNMS : conteneurs, fail2ban, systemd, mises a jour, DNS, nginx, certificats
+- hosts: parc
+  gather_facts: no
+  serial: 3
+  vars:
+    commun: [systemd, fail2ban, osupdate]
+    plus: {admin01: [unbound, nginx, certificate], bastion01: [docker], supervision01: [docker], graylog01: [docker], devops01: [docker]}
+    liste: "{{ commun + plus.get(inventory_hostname, []) }}"
+  tasks:
+    - name: Page d'etat de nginx, locale seulement
+      copy: {dest: /etc/nginx/conf.d/etat.conf, content: "server { listen 127.0.0.1:8099; access_log off; location = /etat { stub_status; allow 127.0.0.1; deny all; } }\n"}
+      when: inventory_hostname == 'admin01'
+      register: ng
+    - shell: nginx -t && systemctl reload nginx
+      when: ng is changed
+    - copy: {src: ../outils/lab-snmp-mesures, dest: /usr/local/sbin/lab-snmp-mesures, mode: '0755'}
+    - copy: {dest: /etc/cron.d/lab-snmp, mode: '0600', content: "PATH=/usr/sbin:/usr/bin:/sbin:/bin\n*/5 * * * * root sleep $((RANDOM \\% 60)); nice -n 15 /usr/local/sbin/lab-snmp-mesures {{ liste | join(' ') }}\n"}
+    - replace: {path: /etc/cron.d/lab-snmp, regexp: '^PATH=', replace: "SHELL=/bin/bash\nPATH="}
+    - command: /usr/local/sbin/lab-snmp-mesures {{ liste | join(' ') }}
+      register: m
+    - debug: {var: m.stderr_lines}
+      when: m.stderr != ''
+    - blockinfile:
+        path: /etc/snmp/snmpd.conf
+        marker: "# {mark} applications LibreNMS"
+        block: |
+          {% for a in liste %}
+          extend {{ a }} /bin/cat /var/cache/lab-snmp/{{ a }}
+          {% endfor %}
+      no_log: yes
+      register: sn
+    - service: {name: snmpd, state: restarted}
+      when: sn is changed

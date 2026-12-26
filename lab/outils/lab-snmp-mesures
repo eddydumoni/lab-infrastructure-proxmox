@@ -1,0 +1,47 @@
+#!/usr/bin/python3
+# Mesures d'applications pour LibreNMS. Lance par cron en root ; snmpd ne fait que lire les fichiers de /var/cache/lab-snmp.
+import datetime as d, json, os, re, shutil, subprocess as s, sys, time
+C = '/var/cache/lab-snmp'; os.makedirs(C, exist_ok=True); os.chmod(C, 0o755)
+def sh(c, t=60):
+    return s.run(c, shell=True, capture_output=True, text=True, timeout=t).stdout
+def ecrire(n, x):
+    x = json.dumps({'version': x[0], 'error': 0, 'errorString': '', 'data': x[1]}) if isinstance(x, tuple) else x
+    open(f'{C}/.{n}', 'w').write(x.rstrip('\n') + '\n'); os.chmod(f'{C}/.{n}', 0o644); os.rename(f'{C}/.{n}', f'{C}/{n}')
+def docker():
+    M = {x['Name']: x for x in map(json.loads, sh("docker stats --no-stream --format '{{json .}}'").splitlines())}; R = []
+    for l in sh("docker inspect -f '{{.Name}}|{{.State.Status}}|{{.State.StartedAt}}' $(docker ps -aq)").splitlines():
+        n, e, a = l.lstrip('/').split('|'); m = M.get(n)
+        if not m or e != 'running': continue
+        u, l_ = m['MemUsage'].split(' / '); up = d.datetime.now(d.timezone.utc) - d.datetime.fromisoformat(a[:19] + '+00:00')
+        R.append({'container': n, 'pids': m['PIDs'], 'memory': {'used': u, 'limit': l_, 'perc': m['MemPerc']}, 'cpu': m['CPUPerc'], 'size': {'size_rw': None, 'size_root_fs': None}, 'state': {'status': e, 'uptime': round(up.total_seconds())}})
+    return (2, R)
+def fail2ban():
+    J = re.findall(r'[\w-]+', sh('fail2ban-client status').split('Jail list:')[-1]); D = {j: int((re.findall(r'Currently banned:\s*(\d+)', sh('fail2ban-client status ' + j)) or [0])[0]) for j in J}
+    return (1, {'total': sum(D.values()), 'jails': D})
+def systemd():
+    D = {'load': {'total': 0}, 'active': {'total': 0}, 'sub': {}}
+    for l in sh('systemctl list-units --plain --no-legend').splitlines():
+        p = l.split()
+        if len(p) < 4: continue
+        for k, v in (('load', p[1]), ('active', p[2])): D[k][v] = D[k].get(v, 0) + 1; D[k]['total'] += 1
+        t = D['sub'].setdefault(p[0].rsplit('.', 1)[-1], {'total': 0}); t[p[3]] = t.get(p[3], 0) + 1; t['total'] += 1
+    return (1, D)
+def osupdate():
+    f = C + '/osupdate'
+    if os.path.exists(f) and time.time() - os.path.getmtime(f) < 3500: return None
+    return str(max(0, len(sh('apt list --upgradable 2>/dev/null').splitlines()) - 1))
+def unbound(): return sh('unbound-control stats_noreset')
+def nginx():
+    x = sh('curl -s http://127.0.0.1:8099/etat'); r = re.search(r'Reading: (\d+) Writing: (\d+) Waiting: (\d+)', x); q = re.search(r'\n\s*\d+ \d+ (\d+)', x)
+    return '\n'.join([str(sum(map(int, r.groups()))), *r.groups(), q[1]])
+def certificate():
+    R = []
+    for n, f in (('lab.lab.example', '/etc/nginx/pki/lab.crt'), ('autorite-intermediaire', '/etc/step-ca/certs/intermediate_ca.crt'), ('autorite-racine', '/etc/nginx/pki/ca.crt')):
+        a, b = [d.datetime.strptime(x.split('=', 1)[1], '%b %d %H:%M:%S %Y GMT') for x in sh(f'openssl x509 -in {f} -noout -dates').splitlines()]; t = d.datetime.utcnow()
+        R.append({'cert_name': n, 'age': (t - a).days, 'remaining_days': (b - t).days})
+    return (1, R)
+for n in sys.argv[1:]:
+    try:
+        x = globals()[n]()
+        if x: ecrire(n, x)
+    except Exception as e: print(n, repr(e), file=sys.stderr)
